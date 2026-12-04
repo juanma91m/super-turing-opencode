@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { readActiveRelease } from './active-release.mjs';
+
+test('resolves only the selected complete release; no older fallback', t => {
+  const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'active-release-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const generation = path.join(home, 'generation');
+  const entry = path.join(home, '.opencode/bin/opencode');
+  const marker = path.join(home, '.local/state/opencode-stack/install/current.json');
+  const receipt = path.join(generation, 'complete.json');
+  for (const file of [entry, marker, receipt]) fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const write = (file, data) => fs.writeFileSync(file, JSON.stringify(data), { mode: 0o600 });
+  fs.writeFileSync(entry, 'fixture', { mode: 0o700 });
+  const record = { kind: 'opencode-stack-managed-generation', generation,
+    entrySHA256: createHash('sha256').update('fixture').digest('hex') };
+  write(marker, record);
+  assert.throws(() => readActiveRelease(home), { code: 'ENOENT' });
+  write(receipt, { kind: 'data-preserving-update-complete', entry, version: '2.4.2' });
+  assert.deepEqual(readActiveRelease(home), { generation, home, receiptVersion: '2.4.2' });
+  const next = path.join(home, 'next');
+  fs.mkdirSync(next, { mode: 0o700 });
+  write(path.join(next, 'complete.json'), { kind: 'data-preserving-update-complete', entry, version: '2.4.3' });
+  write(marker, { ...record, generation: next });
+  assert.deepEqual(readActiveRelease(home), { generation: next, home, receiptVersion: '2.4.3' });
+  write(marker, { ...record, generation: path.join(home, 'missing') });
+  assert.throws(() => readActiveRelease(home), { code: 'ENOENT' });
+  write(marker, { ...record, kind: 'unexpected-layout' });
+  assert.throws(() => readActiveRelease(home), /Unsupported/);
+  write(marker, record);
+  fs.appendFileSync(entry, 'drift');
+  assert.throws(() => readActiveRelease(home), /differs/);
+  fs.renameSync(marker, `${marker}.saved`);
+  fs.symlinkSync(`${marker}.saved`, marker);
+  assert.throws(() => readActiveRelease(home), /physical/);
+});

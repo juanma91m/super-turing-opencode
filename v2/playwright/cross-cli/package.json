@@ -1,0 +1,7 @@
+{
+  "name": "opencode-stack-playwright-inspect",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": { "@modelcontextprotocol/sdk": "1.29.0" }
+}
