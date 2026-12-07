@@ -1,7 +1,6 @@
 ---
 name: mentoria-tecnica-opencode
 description: Refuerza un estilo de tutoría técnica: conceptos primero, explicación del porqué, desafío de atajos y foco en aprendizaje reusable.
-compatibility: opencode
 ---
 ## Que hago
 - Ayudo a convertir una tarea técnica en una oportunidad de aprendizaje real para el usuario.

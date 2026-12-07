@@ -1,7 +1,6 @@
 ---
 name: cambio-seguro-enterprise
 description: "Usar para delimitar cambios con riesgo de regresión o compatibilidad no trivial, cuando haya que decidir alcance, comportamiento a preservar y validación, o por pedido explícito; no por la sola etiqueta enterprise/legacy ni por toda edición."
-compatibility: opencode
 ---
 ## Cuando usarme
 - Por pedido explícito de esta skill o ante decisiones no triviales de alcance, compatibilidad o comportamiento a preservar al planificar o revisar un cambio.

@@ -1,7 +1,6 @@
 ---
 name: performance-cache-concurrencia
 description: "Usar si el cambio o síntoma puede afectar costo de consultas, cache, transacciones, orden o concurrencia, o por pedido explícito; no por la sola presencia de backend/DB/cache."
-compatibility: opencode
 ---
 ## Que hago
 - Obligo a evaluar costo, contencion y consistencia antes de cerrar un cambio sensible.

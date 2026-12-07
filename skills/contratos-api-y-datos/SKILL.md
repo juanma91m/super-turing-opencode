@@ -1,7 +1,6 @@
 ---
 name: contratos-api-y-datos
 description: "Usar al cambiar o revisar contratos de API/integración, datos compartidos o acceso a datos con riesgo relevante, o por pedido explícito; no por la sola presencia de API/DB."
-compatibility: opencode
 ---
 ## Que hago
 - Pido revisar contratos REST y SOAP, errores, timeouts, idempotencia y trazabilidad.

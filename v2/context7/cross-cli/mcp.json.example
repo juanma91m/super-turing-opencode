@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "context7": {
+      "type": "stdio",
+      "command": "/path/to/node",
+      "args": ["/path/to/opencode-stack/v2/context7/cross-cli/reader.mjs", "/installation/home"]
+    }
+  }
+}

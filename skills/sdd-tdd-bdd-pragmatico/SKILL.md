@@ -1,7 +1,6 @@
 ---
 name: sdd-tdd-bdd-pragmatico
 description: SDD, TDD, BDD, criterios de aceptación, Given-When-Then y estrategia de pruebas pragmática. Usar cuando convenga conectar especificación, comportamiento esperado y validación sin imponer ceremonias rígidas.
-compatibility: opencode
 ---
 ## Que hago
 - Conecto especificación, comportamiento esperado y evidencia de pruebas.

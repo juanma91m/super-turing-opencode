@@ -1,5 +1,7 @@
 # Base de los adaptadores de uso
 
+Ver el [mapa de reutilización y catálogo de skills portables](../general/cross-cli/README.md).
+
 OpenCode publica el release. Codex, Claude Code y `agy` no lo instalan ni
 mantienen una copia. `v2/install/active-release.mjs` valida el marcador activo,
 el recibo completo y el hash del launcher; no ejecuta el launcher, no descubre

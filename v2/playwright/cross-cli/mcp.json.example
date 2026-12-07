@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "type": "stdio",
+      "command": "/path/to/node",
+      "args": ["/path/to/opencode-stack/v2/playwright/cross-cli/reader.mjs", "/installation/home"]
+    }
+  }
+}

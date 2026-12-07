@@ -1,7 +1,6 @@
 ---
 name: investigacion-web
 description: Guia como investigar documentacion publica, comparar herramientas y responder con evidencia util y verificable.
-compatibility: opencode
 ---
 ## Que hago
 - Priorizo fuentes oficiales, docs primarias, repositorios y referencias verificables.

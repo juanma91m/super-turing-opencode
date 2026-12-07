@@ -1,7 +1,6 @@
 ---
 name: diseno-ui-web
 description: Diseña interfaces claras y accesibles respetando el design system del proyecto; Material UI es referencia compatible o fallback, no reemplazo del stack local.
-compatibility: opencode
 ---
 ## Que hago
 - Refuerzo patrones de UI web claros, consistentes y faciles de implementar.

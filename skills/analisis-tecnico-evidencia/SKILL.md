@@ -1,7 +1,6 @@
 ---
 name: analisis-tecnico-evidencia
 description: "Usar cuando evidencia incompleta o contradictoria requiera ordenar hechos y supuestos para decidir, o por pedido explícito de análisis de evidencia; no para tareas rutinarias con evidencia suficiente."
-compatibility: opencode
 ---
 ## Cuando usarme
 - Por pedido explícito de esta skill o de auditar hechos, inferencias y supuestos.
