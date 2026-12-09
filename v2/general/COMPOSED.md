@@ -38,7 +38,7 @@ excusa para mover dominio AUNE a la base.
 | --- | --- |
 | Context7 | Sólo documentación pública; ver [conexión y cuota](../context7/OPERATIONS.md). |
 | Knowledge | Datos y wrappers de su owner; no se indexa automáticamente ni se copian credenciales. |
-| Ticketing | Lecturas por rol; OAuth no amplía permisos. El handoff es opt-in. |
+| Ticketing | Lecturas por rol; OAuth no amplía permisos. Si el owner compone `plannerJiraWrites`, sólo `planner` directo puede crear/editar Jira por pedido inequívoco y confirmación por operación; el plugin de guarda es obligatorio. Sin ese opt-in, Jira es de sólo lectura. El handoff local no autoriza escrituras remotas. |
 | CodeGraph | Consulta estructural e índices separados por proyecto/worktree; lifecycle explícito. |
 | Playwright | [Runtime verificado](../playwright/README.md) y límites de navegador por rol. |
 | Documents | Herramientas y runtimes del owner; publicar requiere el permiso explícito que corresponda. |

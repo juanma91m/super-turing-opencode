@@ -49,7 +49,7 @@ export function selectGeneralAddons(home, config, parent = process.env, { source
   }
   return { runtimeHome: home, descriptors: { context7,
     knowledge: { runtimeHome: home, runtimeConfig: config, environment: knowledge.environment, server: translateEngram(knowledge.server), permissions: knowledge.permissions },
-    ticketing: { server: { ...rovoDiscoveryServer(dcrLoopbackServer(rovoServer())), disabled: !ticketing.enabled } },
+    ticketing: { server: { ...rovoDiscoveryServer(dcrLoopbackServer(rovoServer())), disabled: !ticketing.enabled }, plannerJiraWrites: ticketing.enabled === true },
       codegraph: { binding: graph.binding, maintenanceRegistry: graph.maintenanceRegistry }, playwright: { runtime: browser }, documents: { binding: selectDocumenter(home, config, { sourceUpdate }) }, notifier: { configPath: path.join(config, 'notify.json') } },
     metadata: { selection: 'owner preflights; no backend started', context7SourceTransport: current.type, context7TargetTransport: context7.privateBinding ? 'private preprovisioned stdio' : 'approved native public remote; no npx download', context7LegacyCommandOmitted: current.command !== undefined, rovoScope: 'resource-metadata; native V2 compatibility', browserPin: browser.version,
       browserDurability: browser.managed_root ? 'managed snapshot verified' : 'prepare offline managed snapshot before candidate activation', credentialsCopied: false } };
