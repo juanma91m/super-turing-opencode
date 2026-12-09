@@ -50,11 +50,13 @@ test('native addon contribution plan composes without workshop/V1-header edits o
   assert.equal(access.toolActors['document-editable'], undefined, 'Unrequested derived-format prototype is not the harness');
   assert.equal(access.toolActors['document-qmd'], undefined, 'Static-only prototype must not replace full V1 QMD workflow');
   assert.deepEqual(access.toolActors['atlassian-rovo_executeRead'], ['documenter']);
-  const documentTools = p.document.plugins.find(item => typeof item === 'object' && item.package.endsWith('/documenter/plugins/native')).options.definitions;
+  const documentOptions = p.document.plugins.find(item => typeof item === 'object' && item.package.endsWith('/documenter/plugins/native')).options;
+  const documentTools = documentOptions.definitions;
   assert.equal(documentTools.find(tool => tool.name === 'artifact-render').input.properties.output.default, 'artifacts/output');
   assert.equal(documentTools.find(tool => tool.name === 'artifact-preview').input.properties.output.default, 'artifacts/previews');
   assert.equal(p.componentMetadata.documents.tools, 8);
-  assert.equal(p.componentMetadata.documents.compatibilityPrototype, false);
+  assert(!Object.hasOwn(documentOptions, 'compatibility') && !Object.hasOwn(documentOptions, 'qmd'));
+  assert(![...p.assets.keys()].some(file => /\/v2\/compatibility\/|\/document_(?:qmd|editable)_v2\.py$/.test(file)));
   for (const name of ['publish_document.py', 'render_diagram.py', 'render_infographic.py']) assert(p.assets.has(path.join(p.config, 'opencode/scripts', name)));
   for (const name of ['publicar-documento', 'crear-diagrama']) {
     const command = p.assets.get(path.join(p.config, 'opencode/commands', name + '.md')).toString();

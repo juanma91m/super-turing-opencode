@@ -89,3 +89,17 @@ alcanzó a escribir bajo la ruta informada. No borres datos ni reintentes sobre
 la misma generación. Las causas de infraestructura o autenticación se revisan
 por separado con la CLI nativa. Los journals quedan en la máquina; no hace falta
 transportar el historial ni los backups para continuar en otra sesión local.
+
+### Limpieza local sin actualizar
+
+Separá los temporales reproducibles de las copias de datos y releases. Antes de
+borrar un temporal, comprobá que no esté referenciado por el launcher, un recibo,
+un proceso o un worktree y que no contenga evidencia ni cambios del usuario.
+No borres el árbol `tmp` en bloque: puede mezclar dependencias y cachés con
+resultados de pruebas que sí se deben conservar.
+
+El marcador actual no enumera toda la cadena de rollback: revisá también
+`backup/previous-entry` y los recibos de las generaciones anteriores. Un
+`failure.json` no convierte su backup de sesiones o memoria en un temporal:
+su retención se decide por separado. Limpiar cachés verificados no requiere
+recomponer el perfil ni reiniciar o cerrar otros clientes.
