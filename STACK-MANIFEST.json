@@ -92,6 +92,7 @@
   "obsoleteTargets": [
     "agents/explorer.md",
     "skills/implementacion-frontend-web",
+    "skills/stitch-playwright-ui-opencode",
     "plugins/opencode-scheduler.ts",
     "plugins/opencode-worktree.ts"
   ],
