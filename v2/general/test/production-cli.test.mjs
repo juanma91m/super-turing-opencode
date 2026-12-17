@@ -187,6 +187,41 @@ test('private plugin actions are bound to archive, project namespace and inherit
   await assert.rejects(dispatchProductionCLI(options), /project-prefixed/);
 });
 
+test('scoped owners cannot union locations, introduce dynamic planner tools or override a cut', async t => {
+  const {options,directory}=fixture(t), selected=await options.select(), {plan}=selected;
+  const plugin=path.join(plan.root,'bundle/fixture/demo-tools'), project=path.join(directory,'project');
+  for(const dir of [plugin,project])fs.mkdirSync(dir,{recursive:true});
+  const guard={auditBaselines:{'master-dev':{permissions:[]},planner:{permissions:[]}},readOnlyRoles:['planner']};
+  plan.document={plugins:[{package:'/fixture/general/plugins/access',options:guard}]};
+  plan.project=project; plan.baseRelease={id:'parent'}; plan.runtimeHome=directory;
+  plan.assets=new Map([[path.join(plugin,'index.ts'),Buffer.from('fixture')]]);
+  const personal={root:directory,personal:true,read:[],guarded:['demo-tools-home']};
+  const local={root:project,personal:false,read:['demo-tools-read'],guarded:['demo-tools-write']};
+  const archive=(...locations)=>plan.assets.set(path.join(plugin,'owner-actions.json'),Buffer.from(JSON.stringify({version:2,locations})));
+  const document={};
+  selected.metadata={projectRoot:project}; selected.reviewedSources=()=>({documents:[{document}]});
+  selected.localPlugins=()=>[{package:plugin}];options.select=async()=>selected;
+  const host=options.host;
+  options.host=(bin,active,env)=>{
+    const agents=JSON.parse(env(active).OPENCODE_CONFIG_CONTENT).agents;
+    const actions=role=>agents[role]?.permissions.map(r=>r.action);
+    assert.deepEqual(actions('master-dev'),plan.project===project?[...local.read,...local.guarded]:personal.guarded);
+    assert.deepEqual(actions('planner'),plan.project===project?local.read:undefined);
+    return host(bin,active,env);
+  };
+  archive(local,personal);await dispatchProductionCLI(options);
+  document.permissions=[{action:'demo-*',resource:'*',effect:'deny'}];
+  await assert.rejects(dispatchProductionCLI(options),/unclaimed/);delete document.permissions;
+  selected.localActionPrompts=()=>({planner:['other-read-operation']});
+  await assert.rejects(dispatchProductionCLI(options),/dynamic planner/);delete selected.localActionPrompts;
+  archive({...local,read:['shell']});await assert.rejects(dispatchProductionCLI(options),/Invalid scoped/);
+  archive(local,local);await assert.rejects(dispatchProductionCLI(options),/Unique archived/);
+  archive(local,personal);selected.metadata={};
+  await assert.rejects(dispatchProductionCLI(options),/Private project/);
+  plan.project=directory;await dispatchProductionCLI(options);
+  archive({...personal,read:['demo-tools-read']});await assert.rejects(dispatchProductionCLI(options),/Invalid scoped/);
+});
+
 test('two concurrent production readers are allowed; lifecycle writer is not', async t => {
   const { root, options } = fixture(t);
   let entered, unblock; const gate = new Promise(resolve => { entered = resolve; }), hold = new Promise(resolve => { unblock = resolve; });

@@ -25,6 +25,12 @@ cero](../../INSTALLATION.md).
   prefijadas por el nombre del proyecto. No se admiten colisiones, recortes
   locales ni roles reemplazados. El owner debe verificar la selección, el
   actor directo, la confirmación de cada operación y el registro efectivo.
+  El formato `version:2` admite varias `locations` físicas sin unir sus
+  permisos. Los nombres exactos pertenecen al namespace del plugin archivado.
+  `guarded` se limita a `master-dev`; `read` es el subconjunto de lectura
+  revisado por el owner que comparte con `planner`. No habilita peticiones
+  dinámicas de planner ni shell. Una fila `personal:true` sólo aplica en el
+  HOME exacto del operador, sin proyecto y sin acciones compartidas.
 - `opencode-stack.local-file-links` se carga sólo en la TUI. Cada bloque
   `opencode-local-file` contiene una ruta absoluta y ofrece **Abrir archivo**.
   El clic delega al escritorio (`gio open`) dentro o fuera del proyecto, sin

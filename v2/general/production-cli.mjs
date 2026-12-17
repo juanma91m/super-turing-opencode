@@ -18,24 +18,42 @@ import { matches } from './policy.mjs';
 // local project files, model preferences or the owner's prompt request.
 function archivedActions(selected, plugins) {
   const {plan} = selected;
-  if (!plan.baseRelease || !plan.assets) return [];
-  const actions = [];
+  const grants = { 'master-dev': [], planner: [] };
+  if (!plan.baseRelease || !plan.assets) return grants;
   for (const plugin of plugins ?? []) {
     const dir = plugin.package, file = path.join(dir, 'owner-actions.json');
     const bytes = plan.assets.get(file);
     if (!bytes) continue;
-    const root = selected.metadata?.projectRoot;
+    const spec = JSON.parse(bytes);
+    const personal = spec.version === 2 && !selected.metadata?.projectRoot && plan.project === plan.runtimeHome;
+    const root = personal ? plan.runtimeHome : selected.metadata?.projectRoot;
     assert(dir.startsWith(path.join(plan.root, 'bundle') + path.sep) &&
       plan.assets.has(path.join(dir, 'index.ts')) && root && root === fs.realpathSync(root) &&
       (plan.project === root || plan.project.startsWith(root + path.sep)), 'Private project plugin required');
-    const spec = JSON.parse(bytes), prefix = path.basename(root);
+    if (spec.version === 2) {
+      // Explicit, release-owned capability map. When a plugin is used at
+      // several roots, never union the permissions of those locations.
+      const namespace = path.basename(dir);
+      const rows = spec.locations.filter(row => row.root === root && row.personal === personal);
+      assert(rows.length === 1 && /^[a-z][a-z0-9]+-[a-z][a-z0-9-]*$/.test(namespace),
+        'Unique archived location and namespace required');
+      const {read, guarded} = rows[0];
+      assert(Array.isArray(read) && Array.isArray(guarded) && (!personal || !read.length) &&
+        read.length + guarded.length > 0 && [...read,...guarded].every(action =>
+          typeof action === 'string' && (action === namespace || action.startsWith(namespace + '-')) &&
+          /^[a-z][a-z0-9]+-[a-z][a-z0-9-]*$/.test(action)), 'Invalid scoped owner actions');
+      grants['master-dev'].push(...read,...guarded);
+      grants.planner.push(...read);
+      continue;
+    }
+    const prefix = path.basename(root);
     assert(spec.project === root && /^[a-z][a-z0-9-]+$/.test(prefix) &&
       Array.isArray(spec.actions) && spec.actions.length && spec.actions.every(action =>
         typeof action === 'string' && action.startsWith(prefix + '-') && /^[a-z][a-z0-9-]*-[a-z][a-z0-9-]*$/.test(action)),
     'Expected archived project-prefixed actions');
-    actions.push(...spec.actions);
+    grants['master-dev'].push(...spec.actions);
   }
-  return actions;
+  return grants;
 }
 
 // Plugin transforms precede native role creation. Runtime requests can only
@@ -43,7 +61,11 @@ function archivedActions(selected, plugins) {
 function ownerPrompts(selected, overrides) {
   const archived = archivedActions(selected, overrides.plugins);
   const requests = { ...selected.localActionPrompts?.() };
-  if (archived.length) requests['master-dev'] = [...(requests['master-dev'] ?? []), ...archived];
+  for (const [role, actions] of Object.entries(archived)) {
+    if (!actions.length) continue;
+    assert(role !== 'planner' || !Object.hasOwn(requests, role), 'No dynamic planner permissions');
+    requests[role] = [...(requests[role] ?? []), ...actions];
+  }
   if (!Object.keys(requests).length) return;
   const guard = selected.plan.document.plugins.find(p => p.package?.endsWith('/general/plugins/access'))?.options;
   const reviewed = selected.reviewedSources?.();
@@ -51,7 +73,8 @@ function ownerPrompts(selected, overrides) {
     'Owner prompts require a checked plugin and reviewed project sources');
   const agents = { ...overrides.agents };
   for (const [id, actions] of Object.entries(requests)) {
-    assert(Object.hasOwn(guard.auditBaselines, id) && !guard.readOnlyRoles?.includes(id) &&
+    const archivedReads = id === 'planner' && archived.planner.length > 0;
+    assert(Object.hasOwn(guard.auditBaselines, id) && (archivedReads || !guard.readOnlyRoles?.includes(id)) &&
       !reviewed.roles?.has(id) && Array.isArray(actions) && actions.length && new Set(actions).size === actions.length,
     'Owner prompts require an existing writable role and unique actions');
     const baseline = guard.auditBaselines[id].permissions;
@@ -61,7 +84,7 @@ function ownerPrompts(selected, overrides) {
       return [...(document.permissions ?? []), ...(delta?.permissions ?? [])];
     });
     const permissions = actions.map(action => {
-      const fixed = id === 'master-dev' && archived.includes(action);
+      const fixed = Object.hasOwn(archived,id) && archived[id].includes(action);
       assert(typeof action === 'string' && (fixed || /^[a-z][a-z0-9]*-[a-z0-9]+-[a-z0-9-]+$/.test(action)) &&
         !Object.hasOwn(guard.toolActors ?? {}, action) &&
         !(guard.closedTools ?? []).some(group => matches(group.pattern, action)) &&
