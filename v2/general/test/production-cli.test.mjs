@@ -85,6 +85,33 @@ test('only the owned host gets checked plugins and optional model preference tog
   assertNoProductionReaders(selection.plan.root);
 });
 
+test('owner prompts are exact ask-only additions and cannot supersede existing rules', async t => {
+  const { options, directory } = fixture(t);
+  const selected = await options.select();
+  const auditBaselines = { leader: { permissions: [{ action: '*', effect: 'deny' }, { action: 'reserved-*', effect: 'deny' }] } };
+  const guard = { auditBaselines, builtinExpectations: {} };
+  selected.plan.document = { model: 'openai/base', plugins: [{ package: '/fixture/general/plugins/access', options: guard }] };
+  const document = { agents: { leader: { permissions: [{ action: 'local-*', effect: 'deny' }] } } };
+  let action = 'example-account-check';
+  selected.localPlugins = () => [{ package: directory }];
+  selected.reviewedSources = () => ({ documents: [{ document }] });
+  selected.localActionPrompts = () => ({ leader: [action] });
+  options.select = async () => selected;
+  const host = options.host;
+  options.host = (bin, active, env) => {
+    const delta = JSON.parse(env(active).OPENCODE_CONFIG_CONTENT);
+    assert.deepEqual(delta.agents.leader, { permissions: [{ action, resource: '*', effect: 'ask' }] });
+    return host(bin, active, env);
+  };
+  await dispatchProductionCLI(options);
+  for (action of ['shell', 'local-account-test', 'reserved-action-new', 'example-account-*', { effect: 'allow' }])
+    await assert.rejects(dispatchProductionCLI(options), /unclaimed/);
+  action = 'example-account-check';
+  guard.readOnlyRoles = ['leader'];
+  await assert.rejects(dispatchProductionCLI(options), /writable role/);
+  assertNoProductionReaders(selected.plan.root);
+});
+
 test('two concurrent production readers are allowed; lifecycle writer is not', async t => {
   const { root, options } = fixture(t);
   let entered, unblock; const gate = new Promise(resolve => { entered = resolve; }), hold = new Promise(resolve => { unblock = resolve; });

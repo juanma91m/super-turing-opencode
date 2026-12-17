@@ -11,6 +11,39 @@ import { publishProductionReader } from './production-leases.mjs';
 import { startOwnedServer } from './owned-server.mjs';
 import { selectSkills, skillEnvironment } from './skill-release.mjs';
 import { nativeModelDelta, readLocalModel } from './model-preference.mjs';
+import { matches } from './policy.mjs';
+
+// Plugin transforms precede the native default deny. Let an already reviewed
+// owner request prompts for new exact tool names, never arbitrary rule objects.
+function ownerPrompts(selected, overrides) {
+  const requests = selected.localActionPrompts?.();
+  if (requests === undefined) return;
+  const guard = selected.plan.document.plugins.find(p => p.package?.endsWith('/general/plugins/access'))?.options;
+  const reviewed = selected.reviewedSources?.();
+  assert(overrides.plugins?.length && guard?.auditBaselines && Array.isArray(reviewed?.documents),
+    'Owner prompts require a checked plugin and reviewed project sources');
+  const agents = { ...overrides.agents };
+  for (const [id, actions] of Object.entries(requests)) {
+    assert(Object.hasOwn(guard.auditBaselines, id) && !guard.readOnlyRoles?.includes(id) &&
+      !reviewed.roles?.has(id) && Array.isArray(actions) && actions.length && new Set(actions).size === actions.length,
+    'Owner prompts require an existing writable role and unique actions');
+    const baseline = guard.auditBaselines[id].permissions;
+    const local = reviewed.documents.flatMap(({ document }) => {
+      const delta = document.agents?.[id];
+      assert(!delta?.disabled && delta?.system === undefined, 'Disabled or replaced owner prompt role');
+      return [...(document.permissions ?? []), ...(delta?.permissions ?? [])];
+    });
+    const permissions = actions.map(action => {
+      assert(typeof action === 'string' && /^[a-z][a-z0-9]*-[a-z0-9]+-[a-z0-9-]+$/.test(action) &&
+        !Object.hasOwn(guard.toolActors ?? {}, action) &&
+        !baseline.some(r => r.action !== '*' && matches(r.action, action)) &&
+        !local.some(r => matches(r.action, action)), 'Only new unclaimed owner plugin actions can request prompts');
+      return { action, resource: '*', effect: 'ask' };
+    });
+    agents[id] = { ...agents[id], permissions };
+  }
+  overrides.agents = agents;
+}
 
 const verbs = new Set(['upgrade', 'update', 'uninstall', 'acp', 'api', 'debug', 'auth', 'mcp', 'plugin', 'models', 'stats', 'mini', 'run', 'session', 'service', 'reload', 'pair', 'serve']);
 const rootValues = new Set(['--server', '--session', '-s', '--prompt', '--log-level', '--completions']);
@@ -108,6 +141,7 @@ export async function dispatchProductionCLI({ argv, cwd, runtime, storageRoot, s
         && fs.realpathSync(p.package) === p.package), 'Physical owner plugin paths required');
       if (plugins.length) overrides.plugins = plugins;
     }
+    ownerPrompts(selected, overrides);
     const content = JSON.stringify(overrides);
     assert(!/\{(?:file|env):/i.test(content), 'Variable expansion is not allowed in owner overrides');
     server = await host(runtime.binary, active, (profile, parent) => {

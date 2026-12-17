@@ -24,6 +24,14 @@ Los plugins que seleccione el owner tras su preflight se pasan por separado
 al servidor gestionado. La preferencia no admite plugins, instrucciones,
 permisos ni referencias a variables o archivos. No versionar este archivo.
 
+Un owner de proyecto con plugin revisado puede declarar `localActionPrompts()`
+después de `check()`: mapa de rol existente a nombres exactos de nuevas
+acciones del plugin. Core genera sólo reglas `ask`, no recibe reglas, comodines
+ni efectos del catálogo local. Rechaza acciones ya reservadas, roles de sólo
+lectura y conflictos con las fuentes revisadas. El owner debe comprobar el
+resultado nativo y autorizar por operación dentro del plugin. La transformación
+de agentes del plugin por sí sola precede al `deny` base en el host probado.
+
 ## Cambiar sólo el texto de una skill existente
 
 El mantenedor puede preparar una revisión local con `publishSkills` de
