@@ -22,6 +22,28 @@ router = module('browser_router', '../../scripts/playwright_mode_router.py')
 
 
 class ManagedRuntimeTests(unittest.TestCase):
+    def test_dispatcher_exec_does_not_create_unmanaged_profile_bytecode(self):
+        root, _, _, selected, target = self.fixture()
+        managed.prepare(target, selected)
+        status = managed.status(target)
+        scripts = root / 'scripts'
+        scripts.mkdir()
+        for file in ['v2/playwright/managed_runtime.py', 'v2/playwright/managed_dispatcher.py',
+                     'scripts/playwright_mode_router.py']:
+            shutil.copyfile(ROOT / file, scripts / Path(file).name)
+        node = root / 'node'
+        node.write_text('#!/bin/sh\nread line\necho \'{"jsonrpc":"2.0","id":"playwright-mode-router-initialize",'
+                        '"result":{"fixture":true}}\'\nread line\n')
+        node.chmod(0o700)
+        binding = {k: status[k] for k in ('home', 'cli', 'browser', 'version', 'managed_root')}
+        binding.update(output_dir=str(root / 'out'), node={'file': str(node), 'sha256': managed.digest(node)})
+        (scripts / 'playwright-runtime.json').write_text(json.dumps(binding))
+        result = subprocess.run(['/usr/bin/python3', scripts / 'managed_dispatcher.py'], env={},
+                                input='{"id":1,"method":"initialize","params":{}}\n',
+                                capture_output=True, text=True, timeout=10, check=True)
+        self.assertTrue(json.loads(result.stdout)['result']['fixture'])
+        self.assertFalse((scripts / '__pycache__').exists())
+
     def test_managed_router_rechecks_node_on_mode_change_and_never_falls_back(self):
         root, _, _, selected, _ = self.fixture()
         node = root / 'node'

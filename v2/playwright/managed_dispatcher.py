@@ -41,7 +41,9 @@ if __name__ == '__main__':
         scripts = Path(__file__).resolve().parent
         binding = json.loads((scripts / 'playwright-runtime.json').read_text())
         env = environment(binding, os.environ)
-        command = ['/usr/bin/python3', str(scripts / 'playwright_mode_router.py')]
+        # execve starts a new interpreter with a filtered environment. Keep
+        # managed_runtime imports from adding unowned files to the profile.
+        command = ['/usr/bin/python3', '-B', str(scripts / 'playwright_mode_router.py')]
         if 'managed_root' in binding:
             command.extend(['--managed-node', binding['node']['file'], binding['node']['sha256']])
         os.execve('/usr/bin/python3', command, env)
