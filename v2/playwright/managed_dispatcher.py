@@ -12,7 +12,8 @@ def environment(binding, parent):
         from playwright_cache_runtime import runtime_env
         return runtime_env(binding, parent)
     from managed_runtime import status, no_links
-    if set(binding) != {'home', 'cli', 'browser', 'version', 'output_dir', 'managed_root'}:
+    if set(binding) != {'home', 'cli', 'browser', 'version', 'output_dir', 'managed_root', 'node'} or \
+            not isinstance(binding['node'], dict) or set(binding['node']) != {'file', 'sha256'}:
         raise ValueError('Unexpected managed browser binding')
     selected = status(binding['managed_root'])
     if any(binding[key] != selected[key] for key in ('home', 'cli', 'browser', 'version')) or not Path(binding['output_dir']).is_absolute():
@@ -40,7 +41,10 @@ if __name__ == '__main__':
         scripts = Path(__file__).resolve().parent
         binding = json.loads((scripts / 'playwright-runtime.json').read_text())
         env = environment(binding, os.environ)
-        os.execve('/usr/bin/python3', ['/usr/bin/python3', str(scripts / 'playwright_mode_router.py')], env)
+        command = ['/usr/bin/python3', str(scripts / 'playwright_mode_router.py')]
+        if 'managed_root' in binding:
+            command.extend(['--managed-node', binding['node']['file'], binding['node']['sha256']])
+        os.execve('/usr/bin/python3', command, env)
     except Exception:
         print('General browser runtime unavailable; values suppressed; no download or profile reuse', file=sys.stderr)
         raise SystemExit(2)

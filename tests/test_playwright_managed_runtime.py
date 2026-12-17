@@ -18,9 +18,35 @@ def module(name, file):
     return result
 selector = module('selected_playwright', 'selected-runtime.py')
 dispatcher = module('managed_dispatcher', 'managed_dispatcher.py')
+router = module('browser_router', '../../scripts/playwright_mode_router.py')
 
 
 class ManagedRuntimeTests(unittest.TestCase):
+    def test_managed_router_rechecks_node_on_mode_change_and_never_falls_back(self):
+        root, _, _, selected, _ = self.fixture()
+        node = root / 'node'
+        node.write_text('#!/bin/sh\nexit 99\n')
+        node.chmod(0o700)
+        pin = (str(node), managed.digest(node))
+        upstream = router.PlaywrightUpstream(pin)
+        with patch.dict(sys.modules, {'managed_runtime': managed}), \
+                patch.dict(router.os.environ, {'PLAYWRIGHT_MCP_CLI': selected['cli']}, clear=True), \
+                patch.object(router.shutil, 'which', side_effect=AssertionError('unexpected PATH lookup')):
+            self.assertEqual(upstream._command()[:2], [str(node), selected['cli']])
+            upstream.mode = 'visible'
+            node.write_text('changed')
+            with self.assertRaisesRegex(RuntimeError, 'Node changed'):
+                upstream._command()
+            node.unlink()
+            with self.assertRaises(RuntimeError):
+                upstream._command()
+            node.symlink_to('/usr/bin/node')
+            with self.assertRaisesRegex(ValueError, 'symlink'):
+                upstream._command()
+            del router.os.environ['PLAYWRIGHT_MCP_CLI']
+            with self.assertRaisesRegex(RuntimeError, 'Missing managed'):
+                upstream._command()
+
     def fixture(self):
         temporary = tempfile.TemporaryDirectory(prefix='playwright-managed-', dir='/tmp/opencode')
         self.addCleanup(temporary.cleanup)
@@ -109,6 +135,9 @@ class ManagedRuntimeTests(unittest.TestCase):
             self.assertEqual(chosen['managed_root'], str(target))
             binding = {key: chosen[key] for key in ('home', 'cli', 'browser', 'version', 'managed_root')}
             binding['output_dir'] = str(root / 'output')
+            with self.assertRaisesRegex(ValueError, 'Unexpected managed'):
+                dispatcher.environment(binding, {})
+            binding['node'] = {'file': '/fixture/node', 'sha256': '0' * 64}
             env = dispatcher.environment(binding, {'DISPLAY': ':7', 'OPENCODE_PASSWORD': 'SYNTHETIC', 'NODE_OPTIONS': 'MUST_NOT_FORWARD'})
             self.assertEqual(env['DISPLAY'], ':7'); self.assertEqual(env['PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD'], '1')
             self.assertNotIn('OPENCODE_PASSWORD', env); self.assertNotIn('NODE_OPTIONS', env)
@@ -156,6 +185,7 @@ class ManagedRuntimeTests(unittest.TestCase):
             self.assertEqual(chosen['source']['home'], selected['home'])
             binding = {key: chosen[key] for key in ('home', 'cli', 'browser', 'version', 'managed_root')}
             binding['output_dir'] = str(root / 'output')
+            binding['node'] = {'file': '/fixture/node', 'sha256': '0' * 64}
             launched = dispatcher.environment(binding, {'TMPDIR': '/tmp/' + 'long' * 60})
             self.assertEqual(launched['TMPDIR'], str(state.parent / 'pw-tmp'))
             pin, _ = selector.selection_pin(home, browser, target)

@@ -8,6 +8,15 @@ administrado sin descargar ni reparar runtimes durante el arranque.
 Los archivos anteriores con `0.0.85` sólo se validan con su validador
 histórico y su propio snapshot. No se elige esa versión para planes nuevos.
 
+En los perfiles gestionados nuevos se fija también la ruta física y el SHA-256
+del Node que ejecuta la composición (22.22.2 o superior). Usá el Node elegido
+para esa máquina. Debe seguir disponible, ser ejecutable y no admitir escritura
+del grupo ni de otros usuarios. No se copia Node ni se amplía el PATH del
+navegador. El preflight y el router verifican el binario, incluso al cambiar de
+modo. Si se reemplaza, preparar y verificar un nuevo perfil; no editar el
+binding archivado. Para revertir, conservar los binarios de las dos versiones.
+Los perfiles anteriores a este pin mantienen su dispatcher original.
+
 Para mantener un binding existente, el owner puede usar
 `node v2/tools/playwright-runtime.mjs plan` y `status`. `prepare --client-closed`
 valida y empaqueta un runtime seleccionado; no instala Chromium desde cero.

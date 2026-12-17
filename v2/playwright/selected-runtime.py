@@ -11,6 +11,7 @@ import sys
 VERSION = '0.0.86'
 ROLES = ['master-dev', 'planner', 'frontend-web-developer', 'ui-web-designer', 'dev-test']
 LEGACY_ROUTER = 'e3f3edebd195372a2ba0f879097da7c973dfed1ee0b27fb83b7ac00426182dc6'
+PRE_NODE_PIN_ROUTER = '5166e5fd97f4476a9eff30dcb3f0011a07f8903425a40e8f1a6c4c2e94cc3104'
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -42,7 +43,7 @@ def select(home, config, parent=None, managed_root=None, confirm_snapshot=False)
     if server['command'] != ['python3', str(router)]:
         raise ValueError('Expected the existing single mode router')
     digest = hashlib.sha256(router.read_bytes()).hexdigest()
-    if digest not in (LEGACY_ROUTER, hashlib.sha256((ROOT / 'scripts/playwright_mode_router.py').read_bytes()).hexdigest()):
+    if digest not in (LEGACY_ROUTER, PRE_NODE_PIN_ROUTER, hashlib.sha256((ROOT / 'scripts/playwright_mode_router.py').read_bytes()).hexdigest()):
         raise ValueError('Installed router drift requires review')
     env = server['environment']
     if not isinstance(env, dict) or set(env) - {'PLAYWRIGHT_MCP_EXECUTABLE_PATH', 'PLAYWRIGHT_MCP_PACKAGE'}:

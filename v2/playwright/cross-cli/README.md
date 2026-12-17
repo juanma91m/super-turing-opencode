@@ -16,7 +16,9 @@ las guardas. Si falta un archivo o hay drift, no inicia otro runtime.
   menor que el de OpenCode, no una réplica de sus permisos por rol.
 - Cada conexión tiene un browser temporal aislado y descartable. Bubblewrap
   limita la vista de archivos al runtime, dependencias de sistema y espacio
-  temporal. No monta el repo, el HOME real ni perfiles de clientes.
+  temporal. Si el perfil fija Node fuera de `/usr`, se verifica su hash y
+  se monta únicamente el ejecutable en modo lectura, no su directorio.
+  No monta el repo, el HOME real ni perfiles de clientes.
 - Sólo se admiten URLs explícitas HTTP(S) sin usuario ni contraseña. El
   navegador puede hacer requests y seguir redirecciones en la red disponible
   de la máquina: **esto no es una ACL de red**. Inspeccionar sólo destinos

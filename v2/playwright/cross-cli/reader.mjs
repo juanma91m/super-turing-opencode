@@ -9,6 +9,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { readActiveRelease, ownedFile } from '../../install/active-release.mjs';
+import { verifyBrowserNode } from '../node-binding.mjs';
 
 const names = ['browser_navigate', 'browser_snapshot', 'browser_take_screenshot', 'browser_close'];
 const arity = {
@@ -81,6 +82,12 @@ async function backendBinding(home) {
     if (fs.existsSync(file)) args.push('--ro-bind', file, file);
   }
   for (const asset of [...files, runtime]) args.push('--ro-bind', asset, asset);
+  if (Object.hasOwn(p, 'node')) {
+    assert.equal(p.version, '0.0.86');
+    const file = verifyBrowserNode(p.node);
+    // Never expose the containing directory (or the operator's HOME).
+    if (!file.startsWith('/usr/')) args.push('--ro-bind', file, file);
+  }
   args.push('/usr/bin/python3', '-B', dispatcher);
   return { check, toolOptions, transport: new StdioClientTransport({
     command: '/usr/bin/bwrap', args, cwd: '/', env: { HOME: home, PATH: '/usr/bin:/bin' }, stderr: 'ignore',

@@ -37,7 +37,8 @@ def tool_result(request_id: Any, text: str, *, is_error: bool = False) -> None:
 
 
 class PlaywrightUpstream:
-    def __init__(self) -> None:
+    def __init__(self, managed_node: tuple[str, str] | None = None) -> None:
+        self.managed_node = managed_node
         self.mode = "headless"
         self.process: subprocess.Popen[str] | None = None
         self.initialize_params: dict[str, Any] | None = None
@@ -46,8 +47,21 @@ class PlaywrightUpstream:
         # Optional operator-owned, already installed entry point. V1's npx
         # behavior is unchanged when absent; no fallback download when explicit.
         cli = os.environ.get("PLAYWRIGHT_MCP_CLI")
+        if self.managed_node and not cli:
+            raise RuntimeError("Missing managed Playwright CLI")
         if cli:
-            node = shutil.which("node")
+            if self.managed_node:
+                # Recheck on every spawn, including after changing browser mode.
+                from managed_runtime import digest, no_links
+                node, expected = self.managed_node
+                file = Path(node)
+                no_links(file)
+                if not file.is_absolute() or file.name != 'node' or file.resolve() != file or not file.is_file() or \
+                        file.stat().st_uid not in (0, os.getuid()) or file.stat().st_mode & 0o022 or \
+                        not os.access(file, os.X_OK) or digest(file) != expected:
+                    raise RuntimeError("Managed Playwright Node changed; no fallback")
+            else:
+                node = shutil.which("node")
             if not node or not Path(cli).is_absolute() or not Path(cli).is_file():
                 raise RuntimeError("El entry point Playwright explícito no está disponible")
             command = [node, cli, "--isolated"]
@@ -208,8 +222,8 @@ def mode_tool_definition() -> dict[str, Any]:
     }
 
 
-def main() -> int:
-    upstream = PlaywrightUpstream()
+def main(managed_node: tuple[str, str] | None = None) -> int:
+    upstream = PlaywrightUpstream(managed_node)
     try:
         for line in sys.stdin:
             if not line.strip():
@@ -279,4 +293,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--managed-node"]:
+        if len(sys.argv) != 4:
+            raise SystemExit(2)
+        raise SystemExit(main((sys.argv[2], sys.argv[3])))
     raise SystemExit(main())

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { verifyBrowserNode } from './node-binding.mjs';
 export function validateInstalledPlaywright(plan) {
   if (!plan.components.includes('playwright')) return;
   const config = path.join(plan.config, 'opencode'), file = path.join(config, 'scripts/playwright-runtime.json');
@@ -14,6 +15,13 @@ export function validateInstalledPlaywright(plan) {
   if (binding.version === '0.0.85') {
     assert(createHash('sha256').update(fs.readFileSync(validator)).digest('hex') ===
       '56520ce35db04e21a74f280812d4797f3183948f1d3459f3114eeff654bb29ca', 'Historical browser validator mismatch');
+  } else if (Object.hasOwn(binding, 'node')) {
+    verifyBrowserNode(binding.node);
+  } else {
+    // Original 0.0.86 releases predate the Node pin. Do not retrofit them.
+    const dispatcher = path.join(config, 'scripts/playwright_runtime.py');
+    assert(createHash('sha256').update(fs.readFileSync(dispatcher)).digest('hex') ===
+      '50930522648a217d101d8d1a0fbba445858939dd0754a9d94d34f5aa23ff8571', 'Managed browser Node binding missing');
   }
   const result = spawnSync('/usr/bin/python3', [validator], { input: JSON.stringify({ action: 'status', root: binding.managed_root }), encoding: 'utf8', timeout: 180000, maxBuffer: 2 * 1024 * 1024,
     env: { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: plan.home, PYTHONDONTWRITEBYTECODE: '1' } });

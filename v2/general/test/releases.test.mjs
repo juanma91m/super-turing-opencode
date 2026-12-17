@@ -174,6 +174,13 @@ test('archived browser owner preflight verifies its durable copy without V1/cach
   const restored = installedPlan(f.target, f.project); assert.doesNotThrow(() => validateInstalledPlaywright(restored));
   const file = path.join(restored.config, 'opencode/scripts/playwright-runtime.json');
   const assets = new Map(restored.assets);
+  const { node, ...withoutNode } = JSON.parse(assets.get(file));
+  assert.equal(node.file, process.execPath);
+  assert.match(node.sha256, /^[0-9a-f]{64}$/);
+  assets.set(file, JSON.stringify(withoutNode));
+  assert.throws(() => validateInstalledPlaywright({ ...restored, assets }), /Node binding missing/);
+  assets.set(file, JSON.stringify({ ...withoutNode, node: { ...node, sha256: '0'.repeat(64) } }));
+  assert.throws(() => validateInstalledPlaywright({ ...restored, assets }), /Node pin differs/);
   assets.set(file, JSON.stringify({ ...JSON.parse(assets.get(file)), version: '0.0.85' }));
   assert.throws(() => validateInstalledPlaywright({ ...restored, assets }), /Historical browser validator mismatch/);
   fs.appendFileSync(path.join(managed, 'node_modules/@playwright/mcp/cli.js'), 'UNKNOWN_RUNTIME_DRIFT');
