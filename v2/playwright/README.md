@@ -17,6 +17,12 @@ modo. Si se reemplaza, preparar y verificar un nuevo perfil; no editar el
 binding archivado. Para revertir, conservar los binarios de las dos versiones.
 Los perfiles anteriores a este pin mantienen su dispatcher original.
 
+Sólo el launcher de un owner con fuentes de proyecto verificadas puede
+seleccionar `scripts/owner_playwright.py` del perfil archivado. La selección
+es booleana: no acepta comandos, rutas ni flags locales. Conserva el MCP,
+los recortes, permisos y pin de Node. No se activa en la base ni para el
+lector cross-CLI. Sin selección sigue el dispatcher aislado estándar.
+
 Para mantener un binding existente, el owner puede usar
 `node v2/tools/playwright-runtime.mjs plan` y `status`. `prepare --client-closed`
 valida y empaqueta un runtime seleccionado; no instala Chromium desde cero.

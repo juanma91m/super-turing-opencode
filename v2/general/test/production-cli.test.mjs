@@ -48,6 +48,38 @@ test('orchestration keeps session selection native, exit status, production bind
   assertNoProductionReaders(root); assert(!fs.existsSync(path.join(root, '.candidate-launch.lock')));
 });
 
+test('owner browser requires reviewed active MCP and fixed archived entry; no command override or client leak', async t => {
+  const {options}=fixture(t);
+  const selected=await options.select(), {plan}=selected;
+  const scripts=path.join(plan.config,'opencode/scripts'), file=path.join(scripts,'owner_playwright.py');
+  fs.mkdirSync(scripts,{recursive:true});
+  fs.writeFileSync(file,'# fixture',{mode:0o600});
+  const server={type:'local',codemode:false,command:['/usr/bin/python3',path.join(scripts,'playwright_runtime.py')]};
+  plan.document={mcp:{servers:{playwright:server}}};
+  plan.assets=new Map([[file,fs.readFileSync(file)]]);
+  const source={documents:[],cuts:{}};
+  options.select=async()=>({...selected,reviewedSources:()=>source,useOwnerBrowser:()=>true});
+  const {host,child}=options;
+  options.host=(binary,active,environment)=>{
+    assert.deepEqual(JSON.parse(environment(active).OPENCODE_CONFIG_CONTENT),
+      {mcp:{servers:{playwright:{...server,command:['/usr/bin/python3','-I','-B',file]}}}});
+    return host(binary,active,environment);
+  };
+  options.child=(binary,args,context)=>{
+    assert.equal(context.env.OPENCODE_CONFIG_CONTENT,undefined);
+    return child(binary,args,context);
+  };
+  await dispatchProductionCLI(options);
+  source.cuts.playwright=true;
+  await assert.rejects(dispatchProductionCLI(options),/reviewed Playwright/);
+  source.cuts.playwright=false;
+  server.disabled=true;
+  await assert.rejects(dispatchProductionCLI(options),/reviewed Playwright/);
+  server.disabled=false;
+  fs.appendFileSync(file,'changed');
+  await assert.rejects(dispatchProductionCLI(options),/Unverified owner/);
+});
+
 test('only the owned host gets checked plugins and optional model preference together', async t => {
   const { options, directory } = fixture(t);
   const operator = path.join(directory, 'operator');

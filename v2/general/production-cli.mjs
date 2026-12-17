@@ -45,6 +45,25 @@ function ownerPrompts(selected, overrides) {
   overrides.agents = agents;
 }
 
+// No caller-supplied command, environment or directory. Only the fixed,
+// archived owner entry point after project review; never revive a disabled MCP.
+function ownerBrowser(selected, overrides) {
+  const enabled = selected.useOwnerBrowser?.();
+  if (!enabled) return;
+  const {plan} = selected, source = selected.reviewedSources?.();
+  const server = plan.document.mcp?.servers?.playwright;
+  const scripts = path.join(plan.config,'opencode/scripts');
+  assert(enabled === true && Array.isArray(source?.documents) && source.cuts &&
+    server?.type === 'local' && server.codemode === false && !server.disabled &&
+    !source.cuts.playwright, 'Enabled, reviewed Playwright required');
+  assert.deepEqual(server.command, ['/usr/bin/python3',path.join(scripts,'playwright_runtime.py')]);
+  const file = path.join(scripts,'owner_playwright.py'), info = fs.lstatSync(file);
+  assert(info.isFile() && info.nlink === 1 && info.uid === process.getuid() && !(info.mode & 0o022) &&
+    fs.realpathSync(file) === file && plan.assets.get(file)?.equals(fs.readFileSync(file)),
+  'Unverified owner browser dispatcher');
+  overrides.mcp = { servers: { playwright: { ...server, command: ['/usr/bin/python3','-I','-B',file] } } };
+}
+
 const verbs = new Set(['upgrade', 'update', 'uninstall', 'acp', 'api', 'debug', 'auth', 'mcp', 'plugin', 'models', 'stats', 'mini', 'run', 'session', 'service', 'reload', 'pair', 'serve']);
 const rootValues = new Set(['--server', '--session', '-s', '--prompt', '--log-level', '--completions']);
 export const MANAGED_CONTRACT = 'managed-harness-v1';
@@ -142,6 +161,7 @@ export async function dispatchProductionCLI({ argv, cwd, runtime, storageRoot, s
       if (plugins.length) overrides.plugins = plugins;
     }
     ownerPrompts(selected, overrides);
+    ownerBrowser(selected, overrides);
     const content = JSON.stringify(overrides);
     assert(!/\{(?:file|env):/i.test(content), 'Variable expansion is not allowed in owner overrides');
     server = await host(runtime.binary, active, (profile, parent) => {

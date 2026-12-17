@@ -222,8 +222,11 @@ def mode_tool_definition() -> dict[str, Any]:
     }
 
 
-def main(managed_node: tuple[str, str] | None = None) -> int:
-    upstream = PlaywrightUpstream(managed_node)
+def main(managed_node: tuple[str, str] | None = None, *, upstream=None, describe_mode=mode_tool_definition) -> int:
+    if upstream is None:
+        upstream = PlaywrightUpstream(managed_node)
+    elif not managed_node or upstream.managed_node != managed_node:
+        raise ValueError("Owner router must retain the managed Node binding")
     try:
         for line in sys.stdin:
             if not line.strip():
@@ -254,7 +257,7 @@ def main(managed_node: tuple[str, str] | None = None) -> int:
                 if isinstance(tools, list) and not any(
                     tool.get("name") == MODE_TOOL for tool in tools
                 ):
-                    tools.append(mode_tool_definition())
+                    tools.append(describe_mode())
                 emit(response)
                 continue
 
