@@ -2,10 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { generalPaths } from '../profile.mjs';
-import { officialRuntime } from '../lifecycle.mjs';
+import { generalEnvironment, generalPaths } from '../profile.mjs';
 import { startOwnedServer, until } from '../owned-server.mjs';
-import { generalEnvironment } from '../profile.mjs';
 import { publishSkills, rollbackSkills, selectSkills, skillEnvironment } from '../skill-release.mjs';
 
 const skill = 'skills/review/SKILL.md';
@@ -53,9 +51,14 @@ test('no additions, non-skill changes, header changes, unchecked publication or 
   assert.throws(() => selectSkills(plan), /integrity/);
 });
 
-test('official runtime registers new body, and project skill keeps precedence', { skip: !process.env.OPENCODE_TEST_RUNTIME_ROOT }, async t => {
+// Test native behavior, not the identity of a managed installation.
+const runtimeRoot = process.env.OPENCODE_TEST_RUNTIME_ROOT;
+const binary = process.env.OPENCODE_TEST_BINARY || (runtimeRoot && path.join(runtimeRoot, 'npm/bin/opencode'));
+test('native runtime registers new body, and project skill keeps precedence', { skip: !binary }, async t => {
+  assert(path.isAbsolute(binary), 'Absolute OpenCode test binary path required');
+  fs.accessSync(binary, fs.constants.X_OK);
   const { plan, root } = fixture(t);
-  const runtime = officialRuntime(process.env.OPENCODE_TEST_RUNTIME_ROOT);
+  const runtime = { binary };
   const verify = variant => variant.verify(runtime, plan);
   publishSkills(plan, new Map([[skill, Buffer.from(fresh)]]), verify);
   const next = selectSkills(plan);
