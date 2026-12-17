@@ -34,6 +34,24 @@ cero](../../INSTALLATION.md).
   permite ver su estado. El diagnóstico completo puede esperar el catálogo,
   sin que eso se convierta en requisito para abrir la TUI.
 
+## Revisión selectiva opcional
+
+`planGeneral` y `prepareGeneral` aceptan `selectiveReview: true` (por defecto
+desactivado). El padre `code-reviewer` conserva el veredicto, el informe y los
+IDs. Sólo él recibe los cinco destinos adicionales de revisión: seguridad,
+UX, correctitud, consistencia y pruebas. Son subagentes de lectura, sin shell,
+edición ni delegación. El padre usa la variante alta si partía de media y los
+especialistas conservan el modelo de partida. Knowledge sólo aporta destinos
+si están disponibles. Las guardas del plugin se empaquetan y verifican con
+los demás assets antes del arranque.
+
+Esta opción no incluye cuentas ni escrituras remotas. Sólo una contribución
+explícita que gestione **ambas** herramientas `review-pr-comment` y
+`review-pr-approve` para el revisor puede incorporar el cierre confirmado.
+Sin ella siguen vigentes las restricciones originales de publicación.
+Los criterios de producto corresponden a la capa organizacional.
+Pruebas: `node --test v2/general/test/selective-review.test.mjs`.
+
 ## Verificar
 
 `opencode debug config` muestra las fuentes que carga el runtime. Para validar

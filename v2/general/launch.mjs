@@ -66,7 +66,8 @@ async function inspectPlugins(server, plan, extraPlugins) {
   assert(Array.isArray(extraPlugins) && extraPlugins.every(id => typeof id === 'string'), 'Explicit owner plugin expectations required');
   const required = ['opencode-stack.env-guard', 'opencode-stack.controlled-permissions', 'opencode-stack.planner-shell', 'opencode-stack.agent-identity', 'opencode-stack.general', ...plan.components.flatMap(id => addonPlugins[id] ?? []),
     ...(plan.componentMetadata?.ticketing?.metrics ? ['opencode-ticketing.metrics'] : []),
-    ...(plan.componentMetadata?.ticketing?.plannerJiraWrites ? ['opencode-ticketing.planner-jira'] : []), ...extraPlugins];
+    ...(plan.componentMetadata?.ticketing?.plannerJiraWrites ? ['opencode-ticketing.planner-jira'] : []),
+    ...(plan.componentMetadata?.selectiveReview?.enabled ? ['local.selective-review'] : []), ...extraPlugins];
   const plugins = await until(async () => {
     const items = await metadata(server, '/api/plugin');
     return required.every(id => items.some(item => item.id === id)) ? items : undefined;

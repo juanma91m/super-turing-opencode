@@ -11,6 +11,7 @@ import { assertNoPendingDistribution, releaseStorePath } from './ownership.mjs';
 import { validateDormantProviders, dormantPluginDisables } from './dormant-providers.mjs';
 import { assertNoProductionReaders } from './production-leases.mjs';
 import { acquireCandidateLease } from './launch.mjs';
+import { composeReview } from './selective-review.mjs';
 
 const source = fileURLToPath(new URL('../../', import.meta.url));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -59,7 +60,8 @@ function markdown(agent) {
     ...permissions.flatMap(rule => ['  - action: ' + JSON.stringify(rule.action), '    resource: ' + JSON.stringify(rule.resource), '    effect: ' + rule.effect]), '---', system].join('\n');
 }
 
-export function planGeneral(root, { project, mock, plugins = [], contributions = [], runtimeHome, maintenanceModels, dormantProviders } = {}) {
+export function planGeneral(root, { project, mock, plugins = [], contributions = [], runtimeHome, maintenanceModels, dormantProviders, selectiveReview = false } = {}) {
+  assert.equal(typeof selectiveReview, 'boolean');
   const p = generalPaths(root, project), config = path.join(p.config, 'opencode');
   assert(fs.statSync(project).isDirectory(), 'Existing project required; candidate never initializes an application');
   if (runtimeHome !== undefined) assert(typeof runtimeHome === 'string' && path.isAbsolute(runtimeHome), 'Explicit runtime identity required');
@@ -130,7 +132,7 @@ export function planGeneral(root, { project, mock, plugins = [], contributions =
   const ids = new Set(), managedTools = new Set(), closedTools = [], componentMetadata = {};
   const cli = { $schema: 'https://opencode.ai/v2/cli.json', session: { permissions: 'prompt', new_location: 'launch' }, tabs: { scope: 'cwd' }, keybinds: { 'agent.cycle': 'tab', 'agent.cycle.reverse': 'shift+tab', 'prompt.autocomplete.complete': 'ctrl+space' } };
   const context = {
-    version: 1, kind: 'general', paths: p, config, agents, document, cli, mock: Boolean(mock),
+    version: 1, kind: 'general', paths: p, config, agents, document, cli, mock: Boolean(mock), selectiveReview,
     addConfig: (name, bytes) => add(path.join(config, relative(name)), bytes),
     readAsset: file => { noLinks(file); assert(fs.statSync(file).isFile() && (!path.basename(file).startsWith('.env') || path.basename(file) === '.env.example') && !/\.local\.(?:sh|json)$/.test(file), 'Canonical public asset required; no local configuration copied'); return fs.readFileSync(file); },
     bundlePath: (id, name = '') => { assert(/^[a-z][a-z0-9-]+$/.test(id)); return path.join(root, 'bundle', id, name ? relative(name) : ''); },
@@ -181,6 +183,10 @@ export function planGeneral(root, { project, mock, plugins = [], contributions =
       assert(JSON.stringify(next.permissions.slice(0, prior.permissions.length)) === JSON.stringify(prior.permissions), 'Addon must preserve earlier explicit role rules');
     }
     assert(!document.plugins.some(plugin => typeof plugin === 'object' && plugin.package.endsWith('/workshop-guard/')), 'General contributions cannot import a workshop boundary');
+  }
+  if (selectiveReview) {
+    const skill = path.join(config, 'skills/code-review-branch-to-branch/SKILL.md');
+    assets.set(skill, composeReview(context, assets.get(skill), managedTools));
   }
   // Native agent files load after inline declarations. Materialize our own
   // explicit builtin constraints last in the emitted role too: otherwise a
