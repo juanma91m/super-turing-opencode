@@ -144,6 +144,49 @@ test('owner prompts are exact ask-only additions and cannot supersede existing r
   assertNoProductionReaders(selected.plan.root);
 });
 
+test('private plugin actions are bound to archive, project namespace and inherited writable actor', async t => {
+  const { options, directory } = fixture(t);
+  const selected = await options.select(), {plan} = selected;
+  const project = path.join(directory, 'demo'), plugin = path.join(plan.root, 'bundle/owner/demo');
+  fs.mkdirSync(project);
+  fs.mkdirSync(plugin, { recursive: true });
+  const guard = { auditBaselines: { 'master-dev': { permissions: [{ action: '*', effect: 'deny' }] } } };
+  plan.document = { plugins: [{ package: '/fixture/general/plugins/access', options: guard }] };
+  plan.project = project;
+  plan.baseRelease = { id: 'parent' };
+  plan.assets = new Map([[path.join(plugin, 'index.ts'), Buffer.from('fixture')]]);
+  const spec = actions => plan.assets.set(path.join(plugin, 'owner-actions.json'), Buffer.from(JSON.stringify({project,actions})));
+  selected.metadata = { projectRoot: project };
+  const document = {};
+  selected.reviewedSources = () => ({ documents: [{document}] });
+  selected.localPlugins = () => [{package:plugin,options:{actions:['shell']}}];
+  selected.localActionPrompts = () => ({ 'master-dev':['example-account-check'] });
+  options.select = async () => selected;
+  const host = options.host;
+  const expected = [{action:'example-account-check',resource:'*',effect:'ask'}];
+  options.host = (bin, active, env) => {
+    const delta = JSON.parse(env(active).OPENCODE_CONFIG_CONTENT);
+    assert.deepEqual(delta.agents['master-dev'].permissions, expected);
+    return host(bin,active,env);
+  };
+  await dispatchProductionCLI(options);
+  for (const action of ['shell','demo-*','other-form','demo-foo:bar']) {
+    spec([action]);
+    await assert.rejects(dispatchProductionCLI(options), /project-prefixed/);
+  }
+  spec(['demo-form']);
+  expected.push({action:'demo-form',resource:'*',effect:'allow'});
+  await dispatchProductionCLI(options);
+  document.permissions = [{action:'demo-*',resource:'*',effect:'deny'}];
+  await assert.rejects(dispatchProductionCLI(options), /unclaimed/);
+  delete document.permissions;
+  guard.closedTools = [{pattern:'demo-*'}];
+  await assert.rejects(dispatchProductionCLI(options), /unclaimed/);
+  guard.closedTools = [];
+  selected.metadata.projectRoot = directory;
+  await assert.rejects(dispatchProductionCLI(options), /project-prefixed/);
+});
+
 test('two concurrent production readers are allowed; lifecycle writer is not', async t => {
   const { root, options } = fixture(t);
   let entered, unblock; const gate = new Promise(resolve => { entered = resolve; }), hold = new Promise(resolve => { unblock = resolve; });

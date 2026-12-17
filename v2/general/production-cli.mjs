@@ -13,11 +13,38 @@ import { selectSkills, skillEnvironment } from './skill-release.mjs';
 import { nativeModelDelta, readLocalModel } from './model-preference.mjs';
 import { matches } from './policy.mjs';
 
-// Plugin transforms precede the native default deny. Let an already reviewed
-// owner request prompts for new exact tool names, never arbitrary rule objects.
+// A private, archived plugin can own a project-specific form/guard. The only
+// source of its exact tool IDs is the immutable release, never plugin options,
+// local project files, model preferences or the owner's prompt request.
+function archivedActions(selected, plugins) {
+  const {plan} = selected;
+  if (!plan.baseRelease || !plan.assets) return [];
+  const actions = [];
+  for (const plugin of plugins ?? []) {
+    const dir = plugin.package, file = path.join(dir, 'owner-actions.json');
+    const bytes = plan.assets.get(file);
+    if (!bytes) continue;
+    const root = selected.metadata?.projectRoot;
+    assert(dir.startsWith(path.join(plan.root, 'bundle') + path.sep) &&
+      plan.assets.has(path.join(dir, 'index.ts')) && root && root === fs.realpathSync(root) &&
+      (plan.project === root || plan.project.startsWith(root + path.sep)), 'Private project plugin required');
+    const spec = JSON.parse(bytes), prefix = path.basename(root);
+    assert(spec.project === root && /^[a-z][a-z0-9-]+$/.test(prefix) &&
+      Array.isArray(spec.actions) && spec.actions.length && spec.actions.every(action =>
+        typeof action === 'string' && action.startsWith(prefix + '-') && /^[a-z][a-z0-9-]*-[a-z][a-z0-9-]*$/.test(action)),
+    'Expected archived project-prefixed actions');
+    actions.push(...spec.actions);
+  }
+  return actions;
+}
+
+// Plugin transforms precede native role creation. Runtime requests can only
+// add prompts for new exact tool names, never arbitrary rule objects.
 function ownerPrompts(selected, overrides) {
-  const requests = selected.localActionPrompts?.();
-  if (requests === undefined) return;
+  const archived = archivedActions(selected, overrides.plugins);
+  const requests = { ...selected.localActionPrompts?.() };
+  if (archived.length) requests['master-dev'] = [...(requests['master-dev'] ?? []), ...archived];
+  if (!Object.keys(requests).length) return;
   const guard = selected.plan.document.plugins.find(p => p.package?.endsWith('/general/plugins/access'))?.options;
   const reviewed = selected.reviewedSources?.();
   assert(overrides.plugins?.length && guard?.auditBaselines && Array.isArray(reviewed?.documents),
@@ -34,11 +61,13 @@ function ownerPrompts(selected, overrides) {
       return [...(document.permissions ?? []), ...(delta?.permissions ?? [])];
     });
     const permissions = actions.map(action => {
-      assert(typeof action === 'string' && /^[a-z][a-z0-9]*-[a-z0-9]+-[a-z0-9-]+$/.test(action) &&
+      const fixed = id === 'master-dev' && archived.includes(action);
+      assert(typeof action === 'string' && (fixed || /^[a-z][a-z0-9]*-[a-z0-9]+-[a-z0-9-]+$/.test(action)) &&
         !Object.hasOwn(guard.toolActors ?? {}, action) &&
+        !(guard.closedTools ?? []).some(group => matches(group.pattern, action)) &&
         !baseline.some(r => r.action !== '*' && matches(r.action, action)) &&
         !local.some(r => matches(r.action, action)), 'Only new unclaimed owner plugin actions can request prompts');
-      return { action, resource: '*', effect: 'ask' };
+      return { action, resource: '*', effect: fixed ? 'allow' : 'ask' };
     });
     agents[id] = { ...agents[id], permissions };
   }

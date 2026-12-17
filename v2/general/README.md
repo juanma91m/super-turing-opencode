@@ -18,6 +18,13 @@ cero](../../INSTALLATION.md).
   [contrato nativo](NATIVE-CONTRACTS.md) y el [playbook de overlays](../../PLAYBOOK-LOCAL-OVERLAYS.md).
 - Los addons no se cargan implícitamente. Sus aportes se ensamblan con un
   [contrato explícito](COMPOSED.md), sin absorber sus datos o permisos en Core.
+- Las solicitudes dinámicas del owner sólo agregan `ask`. Para plugins con
+  guardas propias, un hijo privado puede archivar `owner-actions.json` junto
+  al `index.ts` en su bundle. Sólo al seleccionar ese plugin en el proyecto
+  físico indicado, `master-dev` recibe `allow` para las acciones exactas
+  prefijadas por el nombre del proyecto. No se admiten colisiones, recortes
+  locales ni roles reemplazados. El owner debe verificar la selección, el
+  actor directo, la confirmación de cada operación y el registro efectivo.
 - `opencode-stack.local-file-links` se carga sólo en la TUI. Cada bloque
   `opencode-local-file` contiene una ruta absoluta y ofrece **Abrir archivo**.
   El clic delega al escritorio (`gio open`) dentro o fuera del proyecto, sin
