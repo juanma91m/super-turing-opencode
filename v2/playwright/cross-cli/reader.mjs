@@ -57,9 +57,11 @@ async function backendBinding(home) {
   const files = ['playwright_runtime.py', 'playwright-runtime.json', 'managed_runtime.py', 'playwright_mode_router.py'].map(f => path.join(base, f));
   for (const f of files) pin(f);
   const p = JSON.parse(pin(path.join(base, 'playwright-runtime.json')));
-  const runtime = path.join(home, '.local/share/opencode-stack/runtime/playwright-mcp-0.0.85');
+  // Historical archives retain their pinned dispatcher until promotion.
+  assert(['0.0.85', '0.0.86'].includes(p.version));
+  const runtime = path.join(home, '.local/share/opencode-stack/runtime/playwright-mcp-' + p.version);
   const outputDir = path.join(profile, 'home/.cache/playwright-output');
-  assert(p.version === '0.0.85' && p.home === home && p.managed_root === runtime && fs.realpathSync(runtime) === runtime &&
+  assert(p.home === home && p.managed_root === runtime && fs.realpathSync(runtime) === runtime &&
     p.output_dir === outputDir && p.cli === path.join(runtime, 'node_modules/@playwright/mcp/cli.js') &&
     p.browser === path.join(runtime, 'browser/chrome'));
   const guardPath = path.join(profile, 'bundle/playwright/v2/playwright/plugins/access/access.mjs');

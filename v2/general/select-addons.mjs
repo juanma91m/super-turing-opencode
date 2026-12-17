@@ -26,7 +26,7 @@ export function selectGeneralAddons(home, config, parent = process.env, { source
   };
   const knowledge = probe(script('../../../super-turing-opencode-knowledge/v2/selected-runtime.py'), [], { home, config });
   const graph = probe(script('../../../super-turing-opencode-codegraph/v2/selected-runtime.py'), [], { home, config });
-  const managedBrowserRoot = path.join(home, '.local/share/opencode-stack/runtime/playwright-mcp-0.0.85');
+  const managedBrowserRoot = path.join(home, '.local/share/opencode-stack/runtime/playwright-mcp-0.0.86');
   const browser = probe(script('../playwright/selected-runtime.py'), [], { home, config, managed_root: managedBrowserRoot });
   const ticketing = probe(script('../../../super-turing-opencode-ticketing/v2/preflight.py'), [path.join(config, 'opencode.json')]);
   assert(ticketing.serverPresent && ticketing.canonicalEndpoint && ticketing.canonicalOAuthRequest && ticketing.globallyHidden && ticketing.unsupportedServerFields === 0, 'Rovo current configuration differs; no normalization');

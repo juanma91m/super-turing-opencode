@@ -35,7 +35,7 @@ class ManagedRuntimeTests(unittest.TestCase):
         (core / 'package.json').write_text(json.dumps({'name': 'playwright-core', 'version': managed.CORE_VERSION}))
         (modules / '.bin').mkdir()
         (modules / '.bin/mcp').symlink_to(package / 'cli.js')
-        browser = home / '.cache/ms-playwright/chromium-1217/chrome-linux64/chrome'
+        browser = home / '.cache/ms-playwright/chromium-1255/chrome-linux64/chrome'
         browser.parent.mkdir(parents=True)
         browser.write_text('#!/bin/sh\nexit 0\n'); browser.chmod(0o755)
         selected = {'home': str(home), 'cli': str(package / 'cli.js'), 'browser': str(browser), 'version': managed.VERSION}
@@ -126,6 +126,49 @@ class ManagedRuntimeTests(unittest.TestCase):
         managed.prepare(target, selected)
         with self.assertRaisesRegex(ValueError, 'selection differs'):
             managed.prepare(target, {**selected, 'home': '/another-identity'})
+
+    def test_disposable_provenance_needs_explicit_private_pin_and_never_overwrites_it(self):
+        root, _, browser, selected, _ = self.fixture()
+        home = root / 'operator'
+        state = home / '.local/state/opencode-stack/install'
+        state.mkdir(parents=True, mode=0o700)
+        target = home / '.local/share/opencode-stack/runtime' / ('playwright-mcp-' + managed.VERSION)
+        managed.prepare(target, selected)
+        config = home / 'config'
+        router = config / 'scripts/playwright_mode_router.py'
+        router.parent.mkdir(parents=True); (config / 'agents').mkdir()
+        shutil.copyfile(ROOT / 'scripts/playwright_mode_router.py', router)
+        for role in selector.ROLES:
+            (config / 'agents' / (role + '.md')).write_text('---\ntools:\n  playwright_*: true\n---\n')
+        env = {'PLAYWRIGHT_MCP_EXECUTABLE_PATH': str(browser)}
+        def save():
+            (config / 'opencode.json').write_text(json.dumps({'mcp': {'playwright': {'type': 'local', 'enabled': True,
+                'command': ['python3', str(router)], 'environment': env}}, 'tools': {'playwright_*': False}}))
+        save()
+        with patch.dict(sys.modules, {'managed_runtime': managed}):
+            def select(confirm=False):
+                return selector.select(home, config, {}, target, confirm)
+            with self.assertRaises(FileNotFoundError):
+                select()
+            self.assertTrue(select(True)['changed'])
+            chosen = select()
+            self.assertEqual(chosen['home'], str(home))
+            self.assertEqual(chosen['source']['home'], selected['home'])
+            binding = {key: chosen[key] for key in ('home', 'cli', 'browser', 'version', 'managed_root')}
+            binding['output_dir'] = str(root / 'output')
+            launched = dispatcher.environment(binding, {'TMPDIR': '/tmp/' + 'long' * 60})
+            self.assertEqual(launched['TMPDIR'], str(state.parent / 'pw-tmp'))
+            pin, _ = selector.selection_pin(home, browser, target)
+            original = pin.read_bytes()
+            pin.chmod(0o644)
+            with self.assertRaises(ValueError):
+                select()
+            pin.chmod(0o600)
+            env['PLAYWRIGHT_MCP_EXECUTABLE_PATH'] += '/different'
+            save()
+            with self.assertRaises(ValueError):
+                select(True)
+            self.assertEqual(pin.read_bytes(), original)
 
     def test_cli_requires_confirmation_and_rejects_inherited_profile_override_before_config_read(self):
         cli = ROOT / 'v2/tools/playwright-runtime.mjs'

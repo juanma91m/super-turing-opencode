@@ -15,8 +15,9 @@ import secrets
 import sys
 import tempfile
 
-VERSION = '0.0.85'
-CORE_VERSION = '1.66.0-alpha-2026-11-09'
+VERSION = '0.0.86'
+CORE_VERSION = '1.66.0-alpha-2026-11-18'
+BUILD = 'chromium-1255'
 MARKER = '.playwright-managed.json'
 MAX_FILES, MAX_BYTES = 30000, 1536 * 1024 * 1024
 PRIVATE_NAMES = {'.npmrc', '.yarnrc', '.git', '.ssh', '.gnupg', 'credentials.json', 'auth.json', 'cookies', 'storage-state.json', 'Crash Reports', 'User Data', 'Default'}
@@ -102,7 +103,7 @@ def source_plan(selected):
         raise ValueError('Selected MCP/dependency pin drift')
     distribution = browser.parent
     build = distribution.parent.name
-    if not browser.is_file() or not os.access(browser, os.X_OK) or browser.name != 'chrome' or distribution.name not in ('chrome-linux', 'chrome-linux64') or not build.startswith('chromium-') or not distribution.is_relative_to(home / '.cache/ms-playwright'):
+    if not browser.is_file() or not os.access(browser, os.X_OK) or browser.name != 'chrome' or distribution.name not in ('chrome-linux', 'chrome-linux64') or build != BUILD or not distribution.is_relative_to(home / '.cache/ms-playwright'):
         raise ValueError('Expected approved Chromium public executable distribution, not a profile')
     npm, npm_bytes = scan(modules)
     chrome, chrome_bytes = scan(distribution)
@@ -124,7 +125,7 @@ def status(root):
     data = json.loads(marker.read_text())
     if data.get('owner') != 'opencode-stack' or data.get('kind') != 'public-playwright-runtime' or data.get('schemaVersion') != 1 or data.get('version') != VERSION or data.get('coreVersion') != CORE_VERSION:
         raise ValueError('Unknown managed runtime identity')
-    if data.get('cliRelative') != 'node_modules/@playwright/mcp/cli.js' or data.get('browserRelative') != 'browser/chrome':
+    if data.get('browserBuild') != BUILD or data.get('cliRelative') != 'node_modules/@playwright/mcp/cli.js' or data.get('browserRelative') != 'browser/chrome':
         raise ValueError('Unreviewed managed runtime entrypoint')
     source = data.get('source')
     if not isinstance(source, dict) or set(source) != {'home', 'cli', 'browser'} or any(not isinstance(value, str) or not Path(value).is_absolute() for value in source.values()):
@@ -144,7 +145,12 @@ def status(root):
     browser = root / data['browserRelative']
     if not browser.is_file() or not os.access(browser, os.X_OK):
         raise ValueError('Managed executable missing')
-    return {'home': data['source']['home'], 'cli': str(root / data['cliRelative']), 'browser': str(browser), 'version': VERSION,
+    # The download HOME may have been disposable. A standard per-user snapshot
+    # runs under its operator's HOME, never the provenance directory.
+    home = source['home']
+    if root.parts[-5:-1] == ('.local', 'share', 'opencode-stack', 'runtime'):
+        home = str(root.parents[4])
+    return {'home': home, 'cli': str(root / data['cliRelative']), 'browser': str(browser), 'version': VERSION,
             'managed_root': str(root), 'browserBuild': data['browserBuild'], 'files': len(entries), 'bytes': data['bytes'], 'source': data['source']}
 
 

@@ -16,7 +16,7 @@ export function fixtureContributions(root, project) {
     knowledge: { runtimeHome: root + '/runtime-home', runtimeConfig: root + '/runtime-config', server,
       permissions: ENGRAM_TOOLS.map(action => ({ action, resource: '*', effect: 'allow' })) },
     ticketing: { server }, codegraph: { binding: { runtime_home: root + '/runtime-home', runtime_bin: '/fixture/codegraph' }, server },
-    playwright: { runtime: { version: '0.0.85', home: root + '/runtime-home', cli: '/fixture/cli.js', browser: '/fixture/browser' }, server },
+    playwright: { runtime: { version: '0.0.86', home: root + '/runtime-home', cli: '/fixture/cli.js', browser: '/fixture/browser' }, server },
     documents: { binding: selectDocumenter(os.homedir(), path.join(os.homedir(), '.config/opencode')) },
   });
 }

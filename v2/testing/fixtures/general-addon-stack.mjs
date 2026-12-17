@@ -22,7 +22,7 @@ export function nativeAddonFixture(root, { browserRuntime } = {}) {
     knowledge: { runtimeHome, runtimeConfig, server: mcp(ENGRAM_TOOLS.map(name => name.slice('engram_'.length)), 'engram-calls.jsonl'), permissions: ENGRAM_TOOLS.map(action => ({ action, resource: '*', effect: 'allow' })) },
     ticketing: { server: mcp([...ROVO_TOOLS.map(name => name.slice('atlassian-rovo_'.length)), 'executeRead', 'createConfluenceContent', 'updateConfluenceContent'], 'rovo-calls.jsonl') },
     codegraph: { binding: { runtime_home: runtimeHome, runtime_bin: '/fixture/codegraph' }, server: mcp(['codegraph_explore', 'init'], 'graph-calls.jsonl') },
-    playwright: browserRuntime ? { runtime: browserRuntime } : { runtime: { home: runtimeHome, version: '0.0.85', cli: '/fixture/browser.js', browser: '/fixture/chrome' }, server: mcp([...PLAYWRIGHT_TOOLS.map(name => name.slice('playwright_'.length)), 'browser_run_code_unsafe'], 'browser-calls.jsonl') },
+    playwright: browserRuntime ? { runtime: browserRuntime } : { runtime: { home: runtimeHome, version: '0.0.86', cli: '/fixture/browser.js', browser: '/fixture/chrome' }, server: mcp([...PLAYWRIGHT_TOOLS.map(name => name.slice('playwright_'.length)), 'browser_run_code_unsafe'], 'browser-calls.jsonl') },
     documents: { binding: selectDocumenter(os.homedir(), path.join(os.homedir(), '.config/opencode')) },
   }) };
 }

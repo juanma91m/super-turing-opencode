@@ -8,13 +8,28 @@ from pathlib import Path
 import re
 import sys
 
-VERSION = '0.0.85'
+VERSION = '0.0.86'
 ROLES = ['master-dev', 'planner', 'frontend-web-developer', 'ui-web-designer', 'dev-test']
 LEGACY_ROUTER = 'e3f3edebd195372a2ba0f879097da7c973dfed1ee0b27fb83b7ac00426182dc6'
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def select(home, config, parent=None, managed_root=None):
+def selection_pin(home, browser, root):
+    from managed_runtime import MARKER, no_links
+    if root != home / '.local/share/opencode-stack/runtime' / ('playwright-mcp-' + VERSION):
+        raise ValueError('Only the standard managed snapshot can be explicitly selected')
+    pin = home / '.local/state/opencode-stack/install' / ('playwright-' + VERSION + '.json')
+    no_links(pin)
+    info = pin.parent.lstat()
+    if not pin.parent.is_dir() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError('Private install state required')
+    expected = {'schemaVersion': 1, 'version': VERSION,
+                'manifest': hashlib.sha256((root / MARKER).read_bytes()).hexdigest(),
+                'previousBrowser': hashlib.sha256(str(browser).encode()).hexdigest()}
+    return pin, expected
+
+
+def select(home, config, parent=None, managed_root=None, confirm_snapshot=False):
     parent = os.environ if parent is None else parent
     home, config = Path(home), Path(config)
     if not home.is_absolute() or not config.is_absolute():
@@ -34,12 +49,22 @@ def select(home, config, parent=None, managed_root=None):
         raise ValueError('Unreviewed Playwright environment; no arbitrary values copied')
     browser = Path(env.get('PLAYWRIGHT_MCP_EXECUTABLE_PATH', ''))
     managed = None
+    pending = None
     if managed_root is not None:
         from managed_runtime import status
         if Path(managed_root).exists():
             managed = status(managed_root)
             if managed['source']['home'] != str(home) or managed['source']['browser'] != str(browser):
-                raise ValueError('Managed runtime source selection differs; reconcile explicitly')
+                pin, expected = selection_pin(home, browser, Path(managed_root))
+                if confirm_snapshot and not pin.exists():
+                    pending = (pin, expected)
+                else:
+                    info = pin.lstat()
+                    if not pin.is_file() or info.st_uid != os.getuid() or info.st_nlink != 1 or info.st_mode & 0o777 != 0o600 or \
+                            info.st_size > 512 or json.loads(pin.read_bytes()) != expected:
+                        raise ValueError('Managed runtime source selection differs; reconcile explicitly')
+    if confirm_snapshot and not managed:
+        raise ValueError('No verified snapshot selected')
     if not browser.is_absolute() or not managed and (not browser.is_file() or not os.access(browser, os.X_OK)):
         raise ValueError('Existing browser required; no install attempted')
     if parent.get('PLAYWRIGHT_MCP_CLI') or any(parent.get(key) for key in ('PLAYWRIGHT_MCP_STORAGE_STATE', 'PLAYWRIGHT_MCP_CDP_ENDPOINT', 'PLAYWRIGHT_MCP_CONFIG', 'PLAYWRIGHT_MCP_PROXY_SERVER')):
@@ -90,13 +115,19 @@ def select(home, config, parent=None, managed_root=None):
             actual.append(file.stem)
     if sorted(actual) != sorted(ROLES):
         raise ValueError('Installed browser actors differ; no permission normalization')
+    if pending:
+        pin, expected = pending
+        with os.fdopen(os.open(pin, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), 'w') as out:
+            json.dump(expected, out)
+        managed['changed'] = True
     return {**managed, 'roles': ROLES} if managed else {'home': str(home), 'cli': str(candidates[0]), 'browser': str(browser), 'version': VERSION, 'roles': ROLES}
 
 
 if __name__ == '__main__':
     try:
         options = json.load(sys.stdin)
-        print(json.dumps(select(options['home'], options['config'], managed_root=options.get('managed_root'))))
+        print(json.dumps(select(options['home'], options['config'], managed_root=options.get('managed_root'),
+                                confirm_snapshot=options.get('confirm_snapshot') is True)))
     except (ValueError, KeyError, TypeError, OSError):
         print('Playwright selection failed; values suppressed; no browser/install attempted', file=sys.stderr)
         raise SystemExit(2)

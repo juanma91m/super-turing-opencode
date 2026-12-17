@@ -81,7 +81,7 @@ test('absent durable browser reports not-prepared rather than unowned drift and 
   const {root}=fixture(t),cli=new URL('../../../v2/tools/playwright-runtime.mjs',import.meta.url).pathname;
   const result=spawnSync(process.execPath,[cli,'status'],{env:{HOME:root,PATH:'/usr/bin:/bin'},encoding:'utf8',timeout:10000});
   assert.equal(result.status,0);const value=JSON.parse(result.stdout);assert.equal(value.status,'not-prepared');assert.equal(value.verified,false);assert.equal(value.changed,false);assert(!fs.existsSync(path.join(root,'.local')));
-  const runtime=path.join(root,'.local/share/opencode-stack/runtime/playwright-mcp-0.0.85');fs.mkdirSync(runtime,{recursive:true});
+  const runtime=path.join(root,'.local/share/opencode-stack/runtime/playwright-mcp-0.0.86');fs.mkdirSync(runtime,{recursive:true});
   const unowned=spawnSync(process.execPath,[cli,'status'],{env:{HOME:root,PATH:'/usr/bin:/bin'},encoding:'utf8',timeout:10000});assert.notEqual(unowned.status,0,'Existing unowned tree must still fail, never be adopted');assert.deepEqual(fs.readdirSync(runtime),[]);
 });
 test('user CLI install prefix is not mistaken for an ancestor project overlay; autoload surfaces remain blocked',t=>{

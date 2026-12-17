@@ -1,7 +1,8 @@
 # Playwright aislado en Codex, Claude Code y agy
 
 El registro `playwright` usa el mismo runtime gestionado de Core
-(`@playwright/mcp` 0.0.85 y su Chromium aprobado), sin `npx`, descargas,
+(`@playwright/mcp` 0.0.86 y su Chromium aprobado; 0.0.85 sólo si el archivo
+activo todavía lo fija, sin fallback entre versiones), sin `npx`, descargas,
 perfiles de navegador personales ni sesiones de OpenCode compartidas.
 Resuelve el release activo y verifica los pins del dispatcher, su binding y
 las guardas. Si falta un archivo o hay drift, no inicia otro runtime.

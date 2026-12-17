@@ -160,18 +160,22 @@ test('candidate CLI status/rollback/check/live boot use archived assets without 
 });
 test('archived browser owner preflight verifies its durable copy without V1/cache selectors and refuses runtime drift', t => {
   const f = fixture(t), home = path.join(f.root, 'runtime-home'), modules = path.join(home, '.npm/_npx/public/node_modules');
-  const cli = path.join(modules, '@playwright/mcp/cli.js'), browser = path.join(home, '.cache/ms-playwright/chromium-1217/chrome-linux64/chrome');
+  const cli = path.join(modules, '@playwright/mcp/cli.js'), browser = path.join(home, '.cache/ms-playwright/chromium-1255/chrome-linux64/chrome');
   fs.mkdirSync(path.dirname(cli), { recursive: true }); fs.mkdirSync(path.join(modules, 'playwright-core')); fs.mkdirSync(path.dirname(browser), { recursive: true });
-  fs.writeFileSync(cli, '/* public synthetic MCP */'); fs.writeFileSync(path.join(path.dirname(cli), 'package.json'), JSON.stringify({ name: '@playwright/mcp', version: '0.0.85' }));
-  fs.writeFileSync(path.join(modules, 'playwright-core/package.json'), JSON.stringify({ name: 'playwright-core', version: '1.66.0-alpha-2026-11-09' }));
+  fs.writeFileSync(cli, '/* public synthetic MCP */'); fs.writeFileSync(path.join(path.dirname(cli), 'package.json'), JSON.stringify({ name: '@playwright/mcp', version: '0.0.86' }));
+  fs.writeFileSync(path.join(modules, 'playwright-core/package.json'), JSON.stringify({ name: 'playwright-core', version: '1.66.0-alpha-2026-11-18' }));
   fs.writeFileSync(browser, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
-  const managed = path.join(f.root, 'playwright-mcp-0.0.85');
-  const prepared = spawnSync('/usr/bin/python3', [new URL('../../playwright/managed_runtime.py', import.meta.url).pathname], { input: JSON.stringify({ action: 'prepare', root: managed, selected: { home, cli, browser, version: '0.0.85' } }), env: { PATH: '/usr/bin:/bin', HOME: home, PYTHONDONTWRITEBYTECODE: '1' }, encoding: 'utf8' });
+  const managed = path.join(f.root, 'playwright-mcp-0.0.86');
+  const prepared = spawnSync('/usr/bin/python3', [new URL('../../playwright/managed_runtime.py', import.meta.url).pathname], { input: JSON.stringify({ action: 'prepare', root: managed, selected: { home, cli, browser, version: '0.0.86' } }), env: { PATH: '/usr/bin:/bin', HOME: home, PYTHONDONTWRITEBYTECODE: '1' }, encoding: 'utf8' });
   assert.equal(prepared.status, 0, 'Owned public browser fixture preparation failed; values suppressed');
   const runtime = JSON.parse(prepared.stdout);
   const p = planGeneral(f.target, { ...f.options, contributions: [playwrightContribution({ runtime, server: { type: 'local', command: ['/fixture/not-started'], disabled: true, codemode: false } })] });
   installRelease(p, consent); fs.rmSync(path.join(home, '.npm'), { recursive: true }); fs.rmSync(path.join(home, '.cache'), { recursive: true });
   const restored = installedPlan(f.target, f.project); assert.doesNotThrow(() => validateInstalledPlaywright(restored));
+  const file = path.join(restored.config, 'opencode/scripts/playwright-runtime.json');
+  const assets = new Map(restored.assets);
+  assets.set(file, JSON.stringify({ ...JSON.parse(assets.get(file)), version: '0.0.85' }));
+  assert.throws(() => validateInstalledPlaywright({ ...restored, assets }), /Historical browser validator mismatch/);
   fs.appendFileSync(path.join(managed, 'node_modules/@playwright/mcp/cli.js'), 'UNKNOWN_RUNTIME_DRIFT');
   assert.throws(() => validateInstalledPlaywright(restored), /runtime integrity failed/);
 });

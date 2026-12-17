@@ -32,7 +32,7 @@ class PlaywrightV2Test(unittest.TestCase):
         self.cli = self.home / '.npm/_npx/fixture/node_modules/@playwright/mcp/cli.js'
         self.cli.parent.mkdir(parents=True)
         self.cli.write_text('// Fixture only; must not be executed\n')
-        (self.cli.parent / 'package.json').write_text(json.dumps({'name': '@playwright/mcp', 'version': '0.0.85'}))
+        (self.cli.parent / 'package.json').write_text(json.dumps({'name': '@playwright/mcp', 'version': '0.0.86'}))
         (self.config / 'scripts/playwright_mode_router.py').write_bytes((ROOT / 'scripts/playwright_mode_router.py').read_bytes())
         for role in self.selector.ROLES:
             (self.config / 'agents' / (role + '.md')).write_text('---\ntools:\n  "playwright_*": true\npermission:\n  edit: deny\n---\nFixture\n')
@@ -50,7 +50,7 @@ class PlaywrightV2Test(unittest.TestCase):
 
     def test_selection_uses_only_existing_non_secret_wiring_and_does_not_open_browser(self):
         selected = self.selector.select(str(self.home), str(self.config))
-        self.assertEqual(selected['version'], '0.0.85')
+        self.assertEqual(selected['version'], '0.0.86')
         self.assertEqual(selected['cli'], str(self.cli))
         self.assertEqual(len(selected['roles']), 5)
         self.assertNotIn('FIXTURE_NOT_FOR_OUTPUT', json.dumps(selected))

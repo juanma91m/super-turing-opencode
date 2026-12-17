@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 
 export function playwrightContribution({ runtime, server }) {
   return { id: 'playwright', apply(ctx) {
-    assert(ctx.version === 1 && runtime.version === '0.0.85', 'Reviewed native browser runtime required');
+    assert(ctx.version === 1 && runtime.version === '0.0.86', 'Reviewed native browser runtime required');
     for (const role of PLAYWRIGHT_ROLES) {
       const agent = ctx.agents[role]; assert(agent);
       if (!agent.permissions.some(rule => rule.action.startsWith('playwright_'))) agent.permissions.push({ action: 'playwright_*', resource: '*', effect: 'deny' },

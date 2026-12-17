@@ -1,14 +1,27 @@
 # Playwright en el perfil gestionado
 
 Playwright es opt-in; la instalación base no descarga Chromium ni registra el
-MCP. En un perfil compuesto se usa un binding explícito, con pin MCP `0.0.85` y
-un navegador aprobado. `validateInstalledPlaywright` comprueba el snapshot
+MCP. En un perfil compuesto se usa un binding explícito, con pin MCP `0.0.86`,
+Playwright Core `1.66.0-alpha-2026-11-18` y Chromium `1255`.
+`validateInstalledPlaywright` comprueba el snapshot
 administrado sin descargar ni reparar runtimes durante el arranque.
+Los archivos anteriores con `0.0.85` sólo se validan con su validador
+histórico y su propio snapshot. No se elige esa versión para planes nuevos.
 
 Para mantener un binding existente, el owner puede usar
 `node v2/tools/playwright-runtime.mjs plan` y `status`. `prepare --client-closed`
 valida y empaqueta un runtime seleccionado; no instala Chromium desde cero.
 La desactivación o el retiro requieren el lifecycle explícito del componente.
+
+Si el snapshot local ya fue verificado pero se preparó en un HOME descartable
+diferente del de ejecución, revisar `status` y la selección original. Sólo con
+autorización explícita, `node v2/tools/playwright-runtime.mjs select-snapshot --confirm`
+vincula el hash del manifiesto y de la ruta anterior en un archivo nuevo
+`~/.local/state/opencode-stack/install/playwright-0.0.86.json` de modo 0600.
+Requiere la carpeta privada del instalador. No cambia el perfil, el archivo
+de origen ni los binarios. Nunca sobrescribe otro recibo. Para revertir esa
+selección retirar sólo ese archivo; no descartar el runtime de retorno.
+La ruta de descarga queda como procedencia, no como HOME del navegador.
 
 ## Modos y guardas
 

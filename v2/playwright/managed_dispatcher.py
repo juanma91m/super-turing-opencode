@@ -11,7 +11,7 @@ def environment(binding, parent):
     if 'managed_root' not in binding:
         from playwright_cache_runtime import runtime_env
         return runtime_env(binding, parent)
-    from managed_runtime import status
+    from managed_runtime import status, no_links
     if set(binding) != {'home', 'cli', 'browser', 'version', 'output_dir', 'managed_root'}:
         raise ValueError('Unexpected managed browser binding')
     selected = status(binding['managed_root'])
@@ -21,6 +21,15 @@ def environment(binding, parent):
     env = {key: parent[key] for key in ('LANG', 'TERM', 'TMPDIR', 'TMP', 'TEMP', *desktop) if key in parent}
     env.update(PATH='/usr/local/bin:/usr/bin:/bin', HOME=binding['home'], PLAYWRIGHT_MCP_CLI=binding['cli'], PLAYWRIGHT_MCP_EXECUTABLE_PATH=binding['browser'],
                PLAYWRIGHT_MCP_OUTPUT_DIR=binding['output_dir'], PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1')
+    # Long generation paths overflow the Chromium Unix socket limit.
+    if len(os.fsencode(env.get('TMPDIR', '/tmp'))) > 48:
+        temp = Path(binding['home']) / '.local/state/opencode-stack/pw-tmp'
+        no_links(temp)
+        temp.mkdir(mode=0o700, exist_ok=True)
+        info = temp.lstat()
+        if not temp.is_dir() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError('Private short browser temporary directory required')
+        env.update(TMPDIR=str(temp), TMP=str(temp), TEMP=str(temp))
     return env
 
 

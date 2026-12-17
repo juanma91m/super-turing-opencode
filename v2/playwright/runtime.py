@@ -11,7 +11,7 @@ DESKTOP = ('DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_AD
 def validate(binding):
     if set(binding) != {'home', 'cli', 'browser', 'version', 'output_dir'}:
         raise ValueError('Unexpected browser binding fields')
-    if binding['version'] != '0.0.85': raise ValueError('Unreviewed MCP version')
+    if binding['version'] != '0.0.86': raise ValueError('Unreviewed MCP version')
     for key in ('home', 'cli', 'browser', 'output_dir'):
         if not isinstance(binding[key], str) or not Path(binding[key]).is_absolute():
             raise ValueError('Absolute paths required')
