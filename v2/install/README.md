@@ -32,6 +32,21 @@ lectura y conflictos con las fuentes revisadas. El owner debe comprobar el
 resultado nativo y autorizar por operación dentro del plugin. La transformación
 de agentes del plugin por sí sola precede al `deny` base en el host probado.
 
+## Selección local de Google
+
+Sólo para una composición privada que admita `local-google-provider`: desde
+Core, `node v2/general/local-google.mjs enable --confirm` crea una marca
+privada `~/.local/state/opencode-stack/install/google-provider.json` (`0600`,
+directorio privado existente). No sobrescribe un archivo previo. No incluir
+la marca en Git ni trasladarla a otra máquina.
+
+La próxima composición de ese owner puede sumar únicamente `provider.use`
+para `google`, sin cambiar el modelo inicial, las variantes, otras denegaciones
+ni las credenciales. No configura cuentas. Un proveedor Google personalizado,
+una decisión anterior explícita o una marca insegura detienen la composición.
+La base no consulta la marca. Para volver a la política anterior, retirar sólo
+esa selección local y recomponer, o volver al perfil anterior verificado.
+
 ## Cambiar sólo el texto de una skill existente
 
 El mantenedor puede preparar una revisión local con `publishSkills` de
