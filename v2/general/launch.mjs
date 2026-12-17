@@ -7,7 +7,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { noLinks, generalEnvironment } from './profile.mjs';
 import { checkCandidate, OFFICIAL_SHA256 } from './lifecycle.mjs';
 import { existingV2Storage, bindV2Storage } from './storage.mjs';
-import { auditEvidence, decodeList } from './audit.mjs';
+import { auditEvidence, decodeList, modelKey } from './audit.mjs';
+import { expectedModels } from './model-preference.mjs';
 import { startOwnedServer, until } from './owned-server.mjs';
 import { assertNoPendingDistribution } from './ownership.mjs';
 import { effect, libpqEnvironment } from './policy.mjs';
@@ -81,7 +82,7 @@ async function inspectPlugins(server, plan, extraPlugins) {
 // Production checks the safety contract, not service availability. Never
 // query MCP/tool catalogs, create a diagnostic session, or await remote I/O
 // from the launcher. The native host owns async connections and /mcps.
-export async function inspectStartup(server, plan, { plugins: extraPlugins = [], expectations } = {}) {
+export async function inspectStartup(server, plan, { plugins: extraPlugins = [], expectations, modelDelta } = {}) {
   const { plugins } = await inspectPlugins(server, plan, extraPlugins);
   const agents = await metadata(server, '/api/agent');
   const options = plan.document.plugins.find(item => typeof item === 'object' && item.package.endsWith('/general/plugins/access'))?.options;
@@ -90,7 +91,14 @@ export async function inspectStartup(server, plan, { plugins: extraPlugins = [],
     baselines: Object.fromEntries(Object.entries(options.auditBaselines).map(([id, baseline]) => [id, { ...baseline, system: options.requiredSystems[id] }])),
     builtins: options.builtinExpectations, defaultAgent: plan.document.default_agent,
   };
-  const audit = auditEvidence({ sources, agents, plugins, baselines, builtinExpectations: builtins,
+  if (modelDelta) for (const agent of agents) {
+    // Some profiles leave native maintenance agents unconfigured.
+    if (!Object.hasOwn(modelDelta.agents, agent.id)) continue;
+    assert(modelKey(agent.model)?.replace(/#default$/, '') === modelDelta.agents[agent.id].model,
+      'Native model preference not retained');
+  }
+  const audit = auditEvidence({ sources, agents, plugins, baselines: expectedModels(baselines, modelDelta),
+    builtinExpectations: expectedModels(builtins, modelDelta),
     directory: plan.project, config: path.join(plan.config, 'opencode'), managedTools: Object.keys(options.toolActors ?? {}), guards: options });
   const main = agents.find(agent => agent.id === defaultAgent);
   assert(main && ['primary', 'all'].includes(main.mode) && !main.hidden && main.model, 'Explicit visible default agent/model required');

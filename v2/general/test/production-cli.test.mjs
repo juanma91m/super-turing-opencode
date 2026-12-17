@@ -48,6 +48,43 @@ test('orchestration keeps session selection native, exit status, production bind
   assertNoProductionReaders(root); assert(!fs.existsSync(path.join(root, '.candidate-launch.lock')));
 });
 
+test('only the owned host gets checked plugins and optional model preference together', async t => {
+  const { options, directory } = fixture(t);
+  const operator = path.join(directory, 'operator');
+  const file = path.join(operator, '.local/state/opencode-stack/install/model-preference.json');
+  const model = 'openai/example', plugin = { package: directory, options: { mode: 'fixture' } };
+  const selection = await options.select();
+  const guard = { auditBaselines: { planner: { model: 'openai/base#low' } }, builtinExpectations: {} };
+  Object.assign(selection.plan, { runtimeHome: operator, document: { model: 'openai/base',
+    plugins: [{ package: '/fixture/general/plugins/access', options: guard }] } });
+  const local = { agents: { local: { model } } };
+  options.select = async () => ({ ...selection, localPlugins: () => [plugin],
+    reviewedSources: () => ({ documents: [{ document: local }] }),
+    inspectStartup: async (_s, _p, delta) => {
+      assert.deepEqual(delta, expected);
+      return { readyForStartup: true };
+    } });
+  let expected;
+  const { host, child } = options;
+  options.host = (binary, active, environment) => {
+    const config = JSON.parse(environment(active, { OPENCODE_CONFIG_CONTENT: '{"permissions":[]}' }).OPENCODE_CONFIG_CONTENT);
+    assert.deepEqual(config, { ...expected, plugins: [plugin] });
+    return host(binary, active, environment);
+  };
+  options.child = (binary, args, context) => {
+    assert.equal(context.env.OPENCODE_CONFIG_CONTENT, undefined);
+    return child(binary, args, context);
+  };
+  await dispatchProductionCLI(options);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ schemaVersion: 1, model }), { mode: 0o600 });
+  expected = { model, agents: { planner: { model: model + '#low' }, ...local.agents } };
+  await dispatchProductionCLI(options);
+  plugin.options.mode = '{file:forbidden}';
+  await assert.rejects(dispatchProductionCLI(options), /Variable expansion/);
+  assertNoProductionReaders(selection.plan.root);
+});
+
 test('two concurrent production readers are allowed; lifecycle writer is not', async t => {
   const { root, options } = fixture(t);
   let entered, unblock; const gate = new Promise(resolve => { entered = resolve; }), hold = new Promise(resolve => { unblock = resolve; });

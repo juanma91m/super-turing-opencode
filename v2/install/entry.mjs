@@ -18,5 +18,5 @@ export async function main(argv,cwd,settings){
   return runProductionCLI({argv,cwd,stagingRoot:settings.stagingRoot,storageRoot:settings.storageRoot,managedContract:settings.managedContract,
     select:async directory=>{const plan=installedPlan(settings.generalRoot,directory);return{plan,
       check:()=>{validateInstalledPlaywright(plan);return checkCandidate(plan,runtime,{generalOnly:true});},
-      inspectStartup:(server,active)=>inspectStartup(server,active)};}});
+      inspectStartup:(server,active,modelDelta)=>inspectStartup(server,active,{modelDelta})};}});
 }

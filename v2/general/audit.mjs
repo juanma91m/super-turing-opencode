@@ -36,7 +36,7 @@ export function nativeSources(binary, directory, profileConfig, parent = process
   } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
 }
 
-function modelKey(model) {
+export function modelKey(model) {
   if (!model) return null;
   if (typeof model === 'string') return model;
   return model.providerID + '/' + (model.id ?? model.modelID ?? model.model) + (model.variant ? '#' + model.variant : '');

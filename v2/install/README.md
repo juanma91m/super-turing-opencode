@@ -3,6 +3,27 @@
 Para un HOME sin instalación, seguí la [instalación base](../../INSTALLATION.md).
 `install` no adopta ni cambia una instalación detectada.
 
+## Preferencia local de modelo
+
+El launcher gestionado acepta un archivo opcional del operador:
+`~/.local/state/opencode-stack/install/model-preference.json`. Ejemplo:
+
+```json
+{"schemaVersion":1,"model":"openai/gpt-4.1"}
+```
+
+Usá un archivo privado (modo `0600`, sin enlaces). Elegí un modelo disponible
+en la cuenta, sin variante. El launcher no comprueba el catálogo ni autentica
+proveedores. Mantiene la variante de cada rol habilitado y verifica el modelo
+efectivo al arrancar el chat. No escribe la preferencia en el perfil ni los
+proyectos. Sin archivo se mantienen los modelos del perfil; un archivo inseguro
+o inválido detiene el inicio. La selección no habilita otros proveedores y no
+reemplaza modelos explícitos de otro proveedor.
+
+Los plugins que seleccione el owner tras su preflight se pasan por separado
+al servidor gestionado. La preferencia no admite plugins, instrucciones,
+permisos ni referencias a variables o archivos. No versionar este archivo.
+
 ## Cambiar sólo el texto de una skill existente
 
 El mantenedor puede preparar una revisión local con `publishSkills` de

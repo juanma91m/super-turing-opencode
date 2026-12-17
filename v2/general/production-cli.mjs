@@ -10,6 +10,7 @@ import { acquireCandidateLease, serverEnvironment, terminalEnvironment, interact
 import { publishProductionReader } from './production-leases.mjs';
 import { startOwnedServer } from './owned-server.mjs';
 import { selectSkills, skillEnvironment } from './skill-release.mjs';
+import { nativeModelDelta, readLocalModel } from './model-preference.mjs';
 
 const verbs = new Set(['upgrade', 'update', 'uninstall', 'acp', 'api', 'debug', 'auth', 'mcp', 'plugin', 'models', 'stats', 'mini', 'run', 'session', 'service', 'reload', 'pair', 'serve']);
 const rootValues = new Set(['--server', '--session', '-s', '--prompt', '--log-level', '--completions']);
@@ -96,9 +97,26 @@ export async function dispatchProductionCLI({ argv, cwd, runtime, storageRoot, s
     if (skills) skills.verify(runtime, selected.plan);
     const active = bindProductionStorage(selected.plan, productionStorage(storageRoot));
     if (pathsOnly) return await child(runtime.binary, argv, { cwd, env: skillEnvironment(interactiveEnvironment(active), skills) });
-    server = await host(runtime.binary, active, (profile, parent) => skillEnvironment(updateEnv(serverEnvironment(profile, parent)), skills));
+    const preferred = readLocalModel(selected.plan.runtimeHome);
+    const modelDelta = preferred ? nativeModelDelta(selected.plan, preferred, selected.reviewedSources?.()) : undefined;
+    // Only a trusted owner can supply these entries after check(). The model
+    // preference and the calling terminal cannot provide plugins or options.
+    const plugins = selected.localPlugins?.();
+    const overrides = { ...modelDelta };
+    if (plugins !== undefined) {
+      assert(Array.isArray(plugins) && plugins.every(p => typeof p?.package === 'string' && path.isAbsolute(p.package)
+        && fs.realpathSync(p.package) === p.package), 'Physical owner plugin paths required');
+      if (plugins.length) overrides.plugins = plugins;
+    }
+    const content = JSON.stringify(overrides);
+    assert(!/\{(?:file|env):/i.test(content), 'Variable expansion is not allowed in owner overrides');
+    server = await host(runtime.binary, active, (profile, parent) => {
+      const env = skillEnvironment(updateEnv(serverEnvironment(profile, parent)), skills);
+      if (content !== '{}') env.OPENCODE_CONFIG_CONTENT = content;
+      return env;
+    });
     if (['tui', 'run', 'mini'].includes(input.command)) {
-      const ready = await selected.inspectStartup(server, active);
+      const ready = await selected.inspectStartup(server, active, modelDelta);
       assert(ready.readyForStartup === true, 'Managed guard or agent readiness did not pass; no unguarded fallback');
     }
     // MCP connections and their status remain native; the frontend does not
