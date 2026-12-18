@@ -209,6 +209,13 @@ def check_invocation(command, cwd, project=None, config=CONFIG, broker=BROKER, c
 
 def main(args):
     try:
+        if len(args) == 4 and args[0] == '--native-git-history':
+            # Only the native execute.before guard may route this form. The
+            # ordinary --check/Claude contract does not accept it from a model.
+            sys.dont_write_bytecode = True
+            from planner_git_history import execute
+            execute(*args[1:])
+            return 0
         if args in (['--check'], ['--claude-hook']):
             payload = json.load(sys.stdin)
             tool = payload.get('tool_input', payload)
@@ -230,7 +237,7 @@ def main(args):
                     print(name + ': ' + ' | '.join(operations))
             return 0
         return subprocess.run(command, cwd=cwd, env=env).returncode
-    except (ValueError, KeyError, TypeError, IndexError, OSError) as error:
+    except (ValueError, KeyError, TypeError, IndexError, OSError, subprocess.SubprocessError) as error:
         print(f'Planner shell blocked: {error}', file=sys.stderr)
         return 2
 

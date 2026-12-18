@@ -96,7 +96,7 @@ export function planGeneral(root, { project, mock, plugins = [], contributions =
   tree('skills', path.join(config, 'skills'), new Set(['skills/overlays-locales-opencode/SKILL.md']));
   copy('v2/general/assets/overlays-locales-opencode.md', path.join(config, 'skills/overlays-locales-opencode/SKILL.md'));
   tree('planner-helpers', path.join(config, 'planner-helpers'));
-  const scripts = ['planner_shell.py', 'planner_doc.py', 'local_inspect.py', 'ssh_inspect.py', 'psql_readonly.py', 'find_code_pattern.sh', 'check_code_patterns.sh', 'next_code_review_path.sh', 'check_overlay_sync.sh', 'check_overlay_sync.py'];
+  const scripts = ['planner_shell.py', 'planner_git_history.py', 'planner_doc.py', 'local_inspect.py', 'ssh_inspect.py', 'psql_readonly.py', 'find_code_pattern.sh', 'check_code_patterns.sh', 'next_code_review_path.sh', 'check_overlay_sync.sh', 'check_overlay_sync.py'];
   for (const name of scripts) copy('scripts/' + name);
   for (const name of ['PLAYBOOK-CODE-PATTERNS.md', 'PLAYBOOK-PERMISSIONS.md', 'CONTEXT7-TECH-CATALOG.md']) copy(name);
   for (const name of ['PLAYBOOK-LOCAL-OVERLAYS.md', 'LOCAL-OVERLAY-TEMPLATE.md']) copy('v2/general/assets/' + name, path.join(config, name));
