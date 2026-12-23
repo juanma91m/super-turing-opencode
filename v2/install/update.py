@@ -351,11 +351,14 @@ def update(selection, destination, *, closed=False, source_lock=None, github_acc
                 'ownerAdapter': source_record.get('ownerAdapter')}
         write(destination / 'build-spec.json', spec)
         phase = 'native-stage'
-        print('[stack-update] Preparing profiles against the same pinned V2 runtime and storage.', file=sys.stderr, flush=True)
+        print('[stack-update] Preparing profiles with the installed V2 runtime and existing storage.', file=sys.stderr, flush=True)
         raw = runner([node, core / 'v2/install/build.mjs', destination / 'build-spec.json'], cwd=core, budget=4200)
         result = json.loads(raw)
         if result.get('kind') != 'native-update-staged' or not result.get('ready') or result.get('nativeVersion') != '2.2.7' or result.get('storageRoot') != selection['previousSettings']['storageRoot']:
             raise ValueError('Complete native stage not verified; previous command remains active')
+        runtime_version = result.get('runtimeVersion')
+        if not isinstance(runtime_version, str) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', runtime_version):
+            raise ValueError('Missing or invalid installed runtime version; previous command remains active')
         if not isinstance(result.get('entry'), str) or Path(result['entry']) != destination / 'entry.mjs':
             raise ValueError('Staged entry escaped generation')
         physical(Path(result['entry']))
@@ -382,11 +385,11 @@ def update(selection, destination, *, closed=False, source_lock=None, github_acc
         write(destination / 'publication.json', {'entrySHA256': hashlib.sha256(wrapper).hexdigest(), 'previousSHA256': backup['entry']['sha256']})
         marker_file.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
         atomic(entry, wrapper, 0o755)
-        write(destination / 'complete.json', {'kind': 'data-preserving-update-complete', 'version': '2.2.7',
+        write(destination / 'complete.json', {'kind': 'data-preserving-update-complete', 'version': runtime_version,
               'entry': str(entry), 'sourceStoresReplaced': False, 'originalConfigurationReplaced': False,
               'engramReplaced': False, 'qdrantReplaced': False, 'nativeStage': result})
         atomic(marker_file, (json.dumps({'kind':'opencode-stack-managed-generation','generation':str(destination),'entrySHA256':hashlib.sha256(wrapper).hexdigest()})+'\n').encode(), 0o600)
-        return {'kind': 'data-preserving-update-complete', 'generation': str(destination), 'version': '2.2.7',
+        return {'kind': 'data-preserving-update-complete', 'generation': str(destination), 'version': runtime_version,
                 'sourceStoresReplaced': False, 'needsLogin': result.get('needsLogin', False)}
     except BaseException as error:
         recovered = False

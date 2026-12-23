@@ -33,7 +33,7 @@ class UpdateTests(unittest.TestCase):
         root=Path(argv[-1]).parent
         settings=json.loads(self.settings.read_text())
         (root/'settings.json').write_text(json.dumps(settings));(root/'entry.mjs').write_text('// SYNTHETIC_ENTRY')
-        return json.dumps({'kind':'native-update-staged','ready':True,'nativeVersion':'2.2.7','entry':str(root/'entry.mjs'),'storageRoot':str(self.storage),'needsLogin':False})
+        return json.dumps({'kind':'native-update-staged','ready':True,'nativeVersion':'2.2.7','runtimeVersion':'2.4.3','entry':str(root/'entry.mjs'),'storageRoot':str(self.storage),'needsLogin':False})
 
     def assert_data(self):
         for p in [self.history,self.memory,self.corpus/'segments']:self.assertEqual(up.digest(p),self.originals[str(p)])
@@ -49,11 +49,33 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(up.discover(self.home)['history'],str(self.history))
 
     def test_second_update_and_rollback_keep_the_active_native_storage(self):
-        up.update(self.selected,self.generation,closed=True,runner=self.runner)
+        first=up.update(self.selected,self.generation,closed=True,runner=self.runner)
+        self.assertEqual(first['version'],'2.4.3')
+        self.assertEqual(up.read(self.generation/'complete.json')['version'],first['version'])
         next_selection=up.discover(self.home);self.assertEqual(next_selection['history'],str(self.history))
         second=self.root/'generation2'
-        up.update(next_selection,second,closed=True,runner=self.runner);self.assertEqual(up.discover(self.home)['history'],str(self.history))
+        def upgraded_runtime(argv,**kwargs):
+            result=json.loads(self.runner(argv,**kwargs));result['runtimeVersion']='2.12.10';return json.dumps(result)
+        result=up.update(next_selection,second,closed=True,runner=upgraded_runtime)
+        self.assertEqual(result['version'],'2.12.10')
+        self.assertEqual(up.read(second/'complete.json')['version'],result['version'])
+        self.assertEqual(up.read(second/'settings.json')['nativeVersion'],'2.2.7')
+        self.assertEqual(up.discover(self.home)['history'],str(self.history))
         up.rollback(second,closed=True);self.assertEqual(up.discover(self.home)['history'],next_selection['history']);self.assert_data()
+
+    def test_missing_or_invalid_runtime_version_never_publishes_a_fake_receipt(self):
+        for index,value in enumerate([None,42,'','latest','2.4.3\n']):
+            with self.subTest(value=value):
+                destination=self.root/f'bad-version-{index}'
+                def invalid(argv,**kwargs):
+                    result=json.loads(self.runner(argv,**kwargs))
+                    if value is None:del result['runtimeVersion']
+                    else:result['runtimeVersion']=value
+                    return json.dumps(result)
+                with self.assertRaisesRegex(ValueError,'runtime version'):
+                    up.update(self.selected,destination,closed=True,runner=invalid)
+                self.assertFalse((destination/'complete.json').exists())
+                self.assertEqual(up.digest(self.entry),self.originals[str(self.entry)])
 
     def test_missing_confirmation_open_store_or_background_owner_refuses_before_data_capture(self):
         with self.assertRaisesRegex(ValueError,'clients-closed'):up.update(self.selected,self.generation,runner=self.runner)

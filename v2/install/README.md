@@ -109,6 +109,13 @@ almacén publicado, los datos de addons y la autenticación nativa se conservan
 in situ; no se exportan ni se copian credenciales. No se actualizan checkouts
 canónicos ni se cambian configuraciones globales por debajo del perfil.
 
+En `update`, `version` en el resultado y en `complete.json` indica la versión
+de `@opencode/cli` instalada en el prefijo npm que usó esa generación al
+prepararse. No se consulta el registro npm. `nativeVersion` identifica el
+contrato de compatibilidad del perfil y los datos, no el ejecutable. Los
+recibos anteriores no se reescriben; para consultar la versión actual después
+de actualizar el binario por separado, usá `opencode --version`.
+
 La base se actualiza sólo con Core. Los perfiles compuestos requieren los
 bindings/runtimes calificados de sus addons. Si ya usás AUNE, seguí la guía
 `v2/UPDATE.md` de su owner y pasá su `--source-lock`; no cambies el owner o la

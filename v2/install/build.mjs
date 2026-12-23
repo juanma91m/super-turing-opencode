@@ -20,6 +20,9 @@ process.env.OPENCODE_STACK_SOURCE_DIR=coreRoot;
 process.env.OPENCODE_PRIVATE_SOURCE_ROOT=sourceRoot;
 const {stagingRoot,storageRoot,profile}=selection.previousSettings;
 const runtime=npmRuntime(stagingRoot);
+// The receipt reports the selected npm installation, not the storage contract.
+const runtimeVersion=runtime.version;
+assert(typeof runtimeVersion==='string' && /^\d+\.\d+\.\d+$/.test(runtimeVersion),'Invalid installed runtime version');
 productionStorage(storageRoot);
 const project=path.join(root,'neutral-project');
 fs.mkdirSync(project,{mode:0o700});
@@ -62,5 +65,5 @@ const entry=path.join(root,'entry.mjs');
 const loader=renderEntry({coreRoot,home,root});
 fs.writeFileSync(entry,loader,{mode:0o600,flag:'wx'});
 if(owner&&!spec.prepareOnly)await owner.finalize(ownerStage);
-console.log(JSON.stringify({kind:'native-update-staged',ready:!spec.prepareOnly,prepareOnly:Boolean(spec.prepareOnly),nativeVersion:'2.2.7',entry,storageRoot,generalRoot,
+console.log(JSON.stringify({kind:'native-update-staged',ready:!spec.prepareOnly,prepareOnly:Boolean(spec.prepareOnly),nativeVersion:settings.nativeVersion,runtimeVersion,entry,storageRoot,generalRoot,
   startupVerified:false,needsLogin:false,sourceHistoryRewritten:false,engramCopiedIntoNewProfile:false}));
